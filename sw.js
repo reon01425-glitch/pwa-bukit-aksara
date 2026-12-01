@@ -1,0 +1,82 @@
+const CACHE_VERSION = 'nutricheck-pwa-v1';
+
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/styles.css',
+  './js/tinydb.js',
+  './js/nutrition.js',
+  './js/chart.js',
+  './js/ui.js',
+  './js/app.js',
+  './assets/logo_bukit_aksara.png',
+  './assets/logo_nutricheck.png',
+  './assets/IMG_0837.jpeg',
+  './icons/favicon-32.png',
+  './icons/apple-touch-icon.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('./index.html', copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match('./index.html');
+          return cached || Response.error();
+        })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static app shell & assets
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
+    })
+  );
+});

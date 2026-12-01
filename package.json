@@ -1,0 +1,11 @@
+{
+  "name": "nutricheck-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Progressive Web App (PWA) konversi dari proyek acuan MIT App Inventor NutriCheck_Acuan9 untuk pembelajaran PjBL di SD Bukit Aksara Semarang.",
+  "scripts": {
+    "start": "python3 -m http.server 4173",
+    "test": "node --test tests/nutricheck.test.mjs"
+  }
+}

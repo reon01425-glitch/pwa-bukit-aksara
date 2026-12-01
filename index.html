@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4E2E1A">
+  <meta name="description" content="NutriCheck: Aplikasi pemantau gizi, IMT, dan kecukupan energi bekal sehat siswa kelas 6 SD Bukit Aksara Semarang.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NutriCheck">
+  <title>Masuk | NutriCheck</title>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top ActionBar matching MIT App Inventor AppTheme.Light.DarkActionBar -->
+    <header class="action-bar" id="action-bar">
+      <button type="button" id="bar-back" class="bar-icon-btn" aria-label="Kembali" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+        </svg>
+      </button>
+      <h1 class="bar-title" id="bar-title">Masuk</h1>
+      <div class="bar-actions">
+        <button type="button" id="install-app" class="bar-install-btn" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M5 20h14v-2H5v2zm7-18v9.17l3.59-3.58L17 9l-5 5-5-5 1.41-1.41L11 11.17V2h1z"/>
+          </svg>
+          <span>Pasang</span>
+        </button>
+        <span class="offline-badge" id="offline-badge" hidden aria-live="polite">Offline</span>
+        <button type="button" id="bar-menu-btn" class="bar-icon-btn" aria-label="Menu aplikasi" aria-haspopup="menu" aria-expanded="false" aria-controls="bar-menu">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
+          </svg>
+        </button>
+      </div>
+      <!-- ActionBar overflow menu -->
+      <div id="bar-menu" class="overflow-menu" role="menu" aria-labelledby="bar-menu-btn" hidden>
+        <button type="button" class="overflow-item" role="menuitem" data-menu-action="tinydb">
+          Inspeksi TinyDB (NutriCheckDB)
+        </button>
+        <button type="button" class="overflow-item" role="menuitem" data-menu-action="about">
+          Tentang &amp; Status PWA
+        </button>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1">
+      <!-- ==================== SCREEN 1: MASUK ==================== -->
+      <section class="app-screen" id="screen-Screen1" data-screen="Screen1" aria-labelledby="lblHdrLogin">
+        <div class="brand-header">
+          <img
+            src="./assets/logo_bukit_aksara.png"
+            alt="Logo SD Bukit Aksara Semarang"
+            width="640"
+            height="201"
+            class="logo-sekolah"
+            decoding="async"
+          >
+          <img
+            src="./assets/logo_nutricheck.png"
+            alt="Logo NutriCheck"
+            width="600"
+            height="125"
+            class="logo-nutricheck"
+            decoding="async"
+          >
+          <p class="sub-muted text-center">
+            Masuk dulu supaya datamu tersimpan sendiri dan tidak tercampur dengan temanmu.
+          </p>
+        </div>
+
+        <article class="card">
+          <div class="card-body">
+            <h2 id="lblHdrLogin" class="card-title">Masuk / Daftar</h2>
+            <p class="sub-muted">Belum punya akun? Ketik nama dan PIN baru, akun dibuat otomatis.</p>
+
+            <form id="form-login" novalidate autocomplete="on">
+              <div class="field-group">
+                <label for="txtNamaLogin" class="field-label">Nama panggilan <span class="req-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="txtNamaLogin"
+                  name="namaLogin"
+                  class="text-input"
+                  placeholder="Contoh: budi"
+                  autocomplete="username"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="next"
+                  required
+                  aria-describedby="err-txtNamaLogin"
+                >
+                <p id="err-txtNamaLogin" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label for="txtPin" class="field-label">PIN (4 angka) <span class="req-mark" aria-hidden="true">*</span></label>
+                <div class="pin-wrap">
+                  <input
+                    type="password"
+                    id="txtPin"
+                    name="pin"
+                    class="text-input pin-input"
+                    placeholder="4 angka"
+                    inputmode="numeric"
+                    maxlength="4"
+                    pattern="\d{4}"
+                    autocomplete="current-password"
+                    enterkeyhint="done"
+                    required
+                    aria-describedby="pin-help err-txtPin"
+                  >
+                  <button
+                    type="button"
+                    id="toggle-pin"
+                    class="pin-toggle-btn"
+                    aria-pressed="false"
+                    aria-label="Tampilkan PIN"
+                  >
+                    Tampil
+                  </button>
+                </div>
+                <span id="pin-help" class="field-hint">Masukkan tepat 4 digit angka rahasiamu.</span>
+                <p id="err-txtPin" class="field-error" hidden></p>
+              </div>
+
+              <button type="submit" id="btnMasuk" class="btn btn-primary btn-full">
+                Masuk
+              </button>
+            </form>
+          </div>
+        </article>
+      </section>
+
+      <!-- ==================== SCREEN BERANDA ==================== -->
+      <section class="app-screen" id="screen-ScreenBeranda" data-screen="ScreenBeranda" aria-labelledby="lblJudulBeranda" hidden inert>
+        <article class="card card-hero">
+          <div class="card-body">
+            <p id="lblSalam" class="hero-greeting">Halo!</p>
+            <h2 id="lblJudulBeranda" class="hero-title">Aplikasi Pemantau Gizi &amp; Bekal Sehat Anak Kelas 6</h2>
+            <p class="hero-sub">Catat menu bekal harianmu dan lihat kecukupan gizinya.</p>
+            <button type="button" id="btnMulai" class="btn btn-secondary btn-full">
+              Mulai Catat Bekal Hari Ini
+            </button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body card-body-tight">
+            <img
+              src="./assets/IMG_0837.jpeg"
+              alt="Poster edukasi bekal sehat anak SD Bukit Aksara"
+              width="1200"
+              height="1697"
+              class="hero-poster"
+              loading="lazy"
+              decoding="async"
+            >
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <h2 class="card-title">Grafik &amp; Riwayat Gizi</h2>
+            <p class="sub-muted">Pantau tren kalori bekal dari hari ke hari.</p>
+            <button type="button" id="btnGrafik" class="btn btn-primary btn-full">
+              Lihat Grafik &amp; Riwayat Gizi
+            </button>
+          </div>
+        </article>
+
+        <button type="button" id="btnKeluar" class="btn btn-neutral btn-full">
+          Keluar (Ganti Pengguna)
+        </button>
+      </section>
+
+      <!-- ==================== SCREEN 2: DATA MURID ==================== -->
+      <section class="app-screen" id="screen-Screen2" data-screen="Screen2" aria-labelledby="lblHdrData" hidden inert>
+        <form id="form-biodata" novalidate>
+          <article class="card">
+            <div class="card-body">
+              <h2 id="lblHdrData" class="card-title">Isi data dirimu</h2>
+              <p class="sub-muted">Data ini dipakai untuk menghitung IMT dan target kecukupan gizimu (AKG).</p>
+
+              <div class="field-group">
+                <label for="txtNama" class="field-label">Nama <span class="req-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="txtNama"
+                  name="nama"
+                  class="text-input"
+                  placeholder="Masukkan nama lengkap"
+                  autocomplete="name"
+                  enterkeyhint="next"
+                  required
+                  aria-describedby="err-txtNama"
+                >
+                <p id="err-txtNama" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label for="txtUsia" class="field-label">Usia (tahun) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="txtUsia"
+                  name="usia"
+                  class="text-input"
+                  placeholder="Contoh: 11"
+                  inputmode="numeric"
+                  enterkeyhint="next"
+                  required
+                  aria-describedby="usia-help err-txtUsia"
+                >
+                <span id="usia-help" class="field-hint">Rentang usia 4–12 tahun.</span>
+                <p id="err-txtUsia" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <span id="lblJKField" class="field-label">Jenis kelamin <span class="req-mark" aria-hidden="true">*</span></span>
+                <button
+                  type="button"
+                  id="lpJenisKelamin"
+                  class="btn btn-neutral btn-full picker-btn"
+                  aria-haspopup="dialog"
+                  aria-labelledby="lblJKField lpJenisKelamin"
+                  aria-describedby="err-lpJenisKelamin"
+                >
+                  Pilih jenis kelamin
+                </button>
+                <p id="err-lpJenisKelamin" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label for="txtTinggi" class="field-label">Tinggi badan (cm) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="txtTinggi"
+                  name="tinggi"
+                  class="text-input"
+                  placeholder="Contoh: 145"
+                  inputmode="decimal"
+                  enterkeyhint="next"
+                  required
+                  aria-describedby="err-txtTinggi"
+                >
+                <p id="err-txtTinggi" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label for="txtBerat" class="field-label">Berat badan (kg) <span class="req-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="txtBerat"
+                  name="berat"
+                  class="text-input"
+                  placeholder="Contoh: 38"
+                  inputmode="decimal"
+                  enterkeyhint="done"
+                  required
+                  aria-describedby="err-txtBerat"
+                >
+                <p id="err-txtBerat" class="field-error" hidden></p>
+              </div>
+
+              <p class="source-note">
+                Sumber: usia dan jenis kelamin menentukan target AKG menurut Permenkes RI No. 28 Tahun 2019.
+              </p>
+            </div>
+          </article>
+
+          <div class="btn-stack">
+            <button type="submit" id="btnLanjutData" class="btn btn-primary btn-full">Lanjut</button>
+            <button type="button" class="btn btn-neutral btn-full" data-nav-back>Kembali</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== SCREEN 3: MENU SARAPAN ==================== -->
+      <section class="app-screen" id="screen-Screen3" data-screen="Screen3" aria-labelledby="lblPetunjuk" hidden inert>
+        <form id="form-menu" novalidate>
+          <article class="card">
+            <div class="card-body">
+              <fieldset class="menu-fieldset">
+                <legend id="lblPetunjuk" class="card-title legend-title">Silakan pilih sesuai dengan bekal yang dibawa</legend>
+
+                <div class="menu-list" id="menu-list">
+                  <label class="menu-check-item" for="cbNasi">
+                    <input type="checkbox" id="cbNasi" name="menu" value="cbNasi" class="menu-checkbox">
+                    <span class="menu-text">Nasi (¾ gelas = 100 g)</span>
+                    <span class="menu-kcal">180 kkal</span>
+                  </label>
+                  <label class="menu-check-item" for="cbSayurSop">
+                    <input type="checkbox" id="cbSayurSop" name="menu" value="cbSayurSop" class="menu-checkbox">
+                    <span class="menu-text">Sayur Sop (1 gelas = 100 g)</span>
+                    <span class="menu-kcal">27 kkal</span>
+                  </label>
+                  <label class="menu-check-item" for="cbSusu">
+                    <input type="checkbox" id="cbSusu" name="menu" value="cbSusu" class="menu-checkbox">
+                    <span class="menu-text">Susu (1 gelas = 200 g)</span>
+                    <span class="menu-kcal">122 kkal</span>
+                  </label>
+                  <label class="menu-check-item" for="cbAyamGoreng">
+                    <input type="checkbox" id="cbAyamGoreng" name="menu" value="cbAyamGoreng" class="menu-checkbox">
+                    <span class="menu-text">Ayam Goreng (1 potong sedang = 40 g)</span>
+                    <span class="menu-kcal">98,4 kkal</span>
+                  </label>
+                  <label class="menu-check-item" for="cbBuah">
+                    <input type="checkbox" id="cbBuah" name="menu" value="cbBuah" class="menu-checkbox">
+                    <span class="menu-text">Buah Pisang Ambon (1 buah sedang = 50 g)</span>
+                    <span class="menu-kcal">54 kkal</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="menu-preview-pill" id="menu-preview-pill" aria-live="polite">
+                Dipilih: 0 menu • 0 kkal
+              </div>
+
+              <p class="source-note">
+                Sumber: nilai gizi dari Tabel Komposisi Pangan Indonesia (TKPI) Kemenkes 2020; ukuran porsi dari Permenkes RI No. 41 Tahun 2014 (Pedoman Gizi Seimbang).
+              </p>
+            </div>
+          </article>
+
+          <div class="btn-stack">
+            <button type="submit" id="btnLanjutMenu" class="btn btn-primary btn-full">Lanjut</button>
+            <button type="button" class="btn btn-neutral btn-full" data-nav-back>Kembali</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== SCREEN 4: HASIL GIZI ==================== -->
+      <section class="app-screen" id="screen-Screen4" data-screen="Screen4" aria-labelledby="lblHdrDiri" hidden inert>
+        <article class="card">
+          <div class="card-body">
+            <h2 id="lblHdrDiri" class="card-title">Data Murid</h2>
+            <dl class="info-list">
+              <div class="info-row">
+                <dt>Nama</dt>
+                <dd id="lblNama">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Usia</dt>
+                <dd id="lblUsia">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Jenis Kelamin</dt>
+                <dd id="lblJK">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Tinggi Badan</dt>
+                <dd id="lblTinggi">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Berat Badan</dt>
+                <dd id="lblBerat">-</dd>
+              </div>
+            </dl>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <h2 class="card-title">Kandungan Gizi Menu</h2>
+            <dl class="info-list">
+              <div class="info-row info-row-strong">
+                <dt>Kalori</dt>
+                <dd id="lblKalori">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Protein</dt>
+                <dd id="lblProtein">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Karbohidrat</dt>
+                <dd id="lblKarbohidrat">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Lemak</dt>
+                <dd id="lblLemak">-</dd>
+              </div>
+            </dl>
+            <p class="source-note">
+              Sumber nilai gizi: TKPI Kemenkes 2020; porsi: Permenkes RI No. 41/2014.
+            </p>
+          </div>
+        </article>
+
+        <div class="btn-stack">
+          <button type="button" id="btnLihatStatus" class="btn btn-primary btn-full">Lihat IMT &amp; Status AKG</button>
+          <button type="button" class="btn btn-secondary btn-full" data-nav-home>Menu Utama</button>
+          <button type="button" class="btn btn-neutral btn-full" data-nav-back>Kembali</button>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN STATUS GIZI ==================== -->
+      <section class="app-screen" id="screen-ScreenStatusGizi" data-screen="ScreenStatusGizi" aria-labelledby="lblHdrIMT" hidden inert>
+        <article class="card">
+          <div class="card-body text-center">
+            <h2 id="lblHdrIMT" class="card-title">Indeks Massa Tubuh (IMT)</h2>
+            <p id="lblNilaiIMT" class="imt-value">-</p>
+            <p id="lblKategoriIMT" class="imt-category">Kategori : -</p>
+            <p class="source-note">*Batas kategori bersifat umum dan bukan diagnosis medis.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <h2 class="card-title">Kecukupan Energi Sarapan (AKG)</h2>
+            <dl class="info-list">
+              <div class="info-row">
+                <dt>Target AKG sarapan</dt>
+                <dd id="lblTargetAKG">-</dd>
+              </div>
+              <div class="info-row">
+                <dt>Asupan menu</dt>
+                <dd id="lblAsupan">-</dd>
+              </div>
+              <div class="info-row info-row-strong">
+                <dt>Terpenuhi</dt>
+                <dd id="lblPersenAKG">-</dd>
+              </div>
+            </dl>
+
+            <div class="status-box" id="boxStatus" data-tone="neutral">
+              <p id="lblStatusAKG" class="status-title">Status : -</p>
+              <p id="lblSaranAKG" class="status-advice"></p>
+            </div>
+
+            <p class="source-note">
+              Sumber: target energi harian menurut AKG Permenkes RI No. 28 Tahun 2019 (berdasarkan usia dan jenis kelamin); jatah sarapan 25% dari kebutuhan harian menurut Permenkes RI No. 41 Tahun 2014.
+            </p>
+            <p class="source-note">
+              *Batas 70% dan 100% adalah penyederhanaan untuk pembelajaran, bukan klasifikasi resmi. Sebagai pembanding, Depkes (1996) memakai: defisit berat &lt; 70%, normal 90–110%, lebih &gt; 120%.
+            </p>
+          </div>
+        </article>
+
+        <div class="btn-stack">
+          <button type="button" id="btnSimpanGrafik" class="btn btn-primary btn-full">Simpan &amp; Lihat di Grafik</button>
+          <button type="button" class="btn btn-secondary btn-full" data-nav-home>Menu Utama</button>
+          <button type="button" class="btn btn-neutral btn-full" data-nav-back>Kembali</button>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 5: GRAFIK RIWAYAT GIZI ==================== -->
+      <section class="app-screen" id="screen-Screen5" data-screen="Screen5" aria-labelledby="lblJudulGrafik" hidden inert>
+        <article class="card">
+          <div class="card-body">
+            <h2 id="lblJudulGrafik" class="card-title text-center">Grafik Tren Gizi Bekal Murid</h2>
+            <p class="chart-subtitle text-center">Riwayat Kalori Harian</p>
+            <div id="chartKalori" class="chart-container" role="img" aria-label="Grafik garis riwayat kalori bekal harian"></div>
+            <div class="chart-legend" aria-hidden="true">
+              <span class="legend-swatch"></span>
+              <span>Kalori (kcal)</span>
+            </div>
+            <!-- Accessible data table synced with chart points -->
+            <table class="visually-hidden" id="chart-a11y-table">
+              <caption>Tabel data riwayat kalori bekal harian</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hari ke-</th>
+                  <th scope="col">Kalori (kcal)</th>
+                </tr>
+              </thead>
+              <tbody id="chart-a11y-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-body">
+            <h2 class="card-title">Tambah Data Kalori</h2>
+            <form id="form-grafik" novalidate>
+              <div class="chart-input-row">
+                <div class="chart-input-field chart-input-day">
+                  <label for="txtHari" class="field-label">Hari ke-</label>
+                  <input
+                    type="text"
+                    id="txtHari"
+                    name="hari"
+                    class="text-input text-center"
+                    inputmode="numeric"
+                    value="1"
+                    required
+                  >
+                </div>
+                <div class="chart-input-field chart-input-kcal">
+                  <label for="txtKalori" class="field-label">Kalori</label>
+                  <input
+                    type="text"
+                    id="txtKalori"
+                    name="kalori"
+                    class="text-input"
+                    placeholder="kcal"
+                    inputmode="decimal"
+                    required
+                  >
+                </div>
+              </div>
+
+              <p id="chart-inline-status" class="inline-status" role="status" hidden></p>
+
+              <div class="chart-btn-row">
+                <button type="submit" id="btnTambah" class="btn btn-primary">Tambah Data</button>
+                <button type="button" id="btnReset" class="btn btn-danger">Reset</button>
+              </div>
+            </form>
+            <p class="source-note">
+              Isi hari &amp; kalori lalu tekan Tambah Data. Grafik hanya berisi data yang kamu catat sendiri, dan otomatis tersimpan di HP (TinyDB).
+            </p>
+          </div>
+        </article>
+
+        <div class="btn-stack">
+          <button type="button" class="btn btn-secondary btn-full" data-nav-home>Kembali ke Menu Utama</button>
+          <button type="button" class="btn btn-neutral btn-full" data-nav-back>Kembali</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS (<dialog>) ==================== -->
+  <!-- Gender Picker Dialog (Screen2 ListPicker parity) -->
+  <dialog id="dlg-jk" class="nutri-dialog" closedby="any" aria-labelledby="dlg-jk-title">
+    <h2 id="dlg-jk-title" class="dialog-title">Jenis kelamin</h2>
+    <p class="dialog-sub">Pilih jenis kelaminmu untuk menentukan target AKG.</p>
+    <form method="dialog" class="dialog-options">
+      <button type="submit" value="Laki-laki" class="btn btn-neutral btn-full" autofocus>Laki-laki</button>
+      <button type="submit" value="Perempuan" class="btn btn-neutral btn-full">Perempuan</button>
+      <button type="submit" value="cancel" class="btn btn-link btn-full">Batal</button>
+    </form>
+  </dialog>
+
+  <!-- Reset Chart Confirmation Dialog -->
+  <dialog id="dlg-reset-confirm" class="nutri-dialog" closedby="any" aria-labelledby="dlg-reset-title">
+    <h2 id="dlg-reset-title" class="dialog-title">Reset grafik &amp; riwayat?</h2>
+    <p class="dialog-sub">Semua titik data kalori yang tersimpan pada akun ini akan dihapus.</p>
+    <form method="dialog" class="dialog-actions-row">
+      <button type="submit" value="cancel" class="btn btn-neutral" autofocus>Batal</button>
+      <button type="submit" value="confirm" class="btn btn-danger">Ya, Reset</button>
+    </form>
+  </dialog>
+
+  <!-- TinyDB Inspector Dialog (Teacher & Student Debugging Tool) -->
+  <dialog id="dlg-tinydb" class="nutri-dialog nutri-dialog-wide" closedby="any" aria-labelledby="dlg-tinydb-title">
+    <div class="dialog-header-row">
+      <h2 id="dlg-tinydb-title" class="dialog-title">Inspeksi TinyDB (NutriCheckDB)</h2>
+      <form method="dialog">
+        <button type="submit" value="close" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
+      </form>
+    </div>
+    <p class="dialog-sub">Daftar pasangan <strong>Tag &rarr; Value</strong> yang tersimpan persisten di perangkat ini.</p>
+    <div id="tinydb-list" class="tinydb-list"></div>
+    <form method="dialog" class="dialog-actions-row">
+      <button type="submit" value="close" class="btn btn-primary btn-full" autofocus>Tutup</button>
+    </form>
+  </dialog>
+
+  <!-- About & PWA Status Dialog -->
+  <dialog id="dlg-about" class="nutri-dialog" closedby="any" aria-labelledby="dlg-about-title">
+    <div class="dialog-header-row">
+      <h2 id="dlg-about-title" class="dialog-title">Tentang NutriCheck PWA</h2>
+      <form method="dialog">
+        <button type="submit" value="close" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
+      </form>
+    </div>
+    <p class="dialog-sub">
+      Konversi PWA dari aplikasi acuan <strong>NutriCheck_Acuan9</strong> (MIT App Inventor 2) untuk pembelajaran PjBL Kelas 6 SD Bukit Aksara Semarang.
+    </p>
+    <dl class="info-list">
+      <div class="info-row">
+        <dt>Standar Gizi</dt>
+        <dd>Permenkes 28/2019 &amp; 41/2014, TKPI 2020</dd>
+      </div>
+      <div class="info-row">
+        <dt>Penyimpanan</dt>
+        <dd>TinyDB lokal (NutriCheckDB)</dd>
+      </div>
+      <div class="info-row">
+        <dt>Mode Offline</dt>
+        <dd id="pwa-sw-status">Memeriksa Service Worker...</dd>
+      </div>
+    </dl>
+    <form method="dialog" class="dialog-actions-row">
+      <button type="submit" value="close" class="btn btn-primary btn-full" autofocus>Tutup</button>
+    </form>
+  </dialog>
+
+  <!-- ==================== TOAST & LIVE REGION ==================== -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notifikasi"></div>
+  <p class="visually-hidden">Pengumuman aplikasi</p>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

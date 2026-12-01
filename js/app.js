@@ -1,0 +1,729 @@
+import { dbNutri } from './tinydb.js';
+import {
+  MENU_ITEMS,
+  calculateMenuTotals,
+  evaluateStatusGizi,
+  formatDecimal,
+  validateBiodata,
+  validateChartPoint,
+  validateLogin,
+} from './nutrition.js';
+import { renderKaloriChart } from './chart.js';
+import { openModalDialog, showAlert, wireModalDialogs, wirePwaInstall } from './ui.js';
+
+/**
+ * Screen configuration matching MIT App Inventor `NutriCheck_Acuan9` Screen titles and back behavior.
+ */
+const SCREENS = {
+  Screen1: { title: 'Masuk', depth: 0, showBack: false },
+  ScreenBeranda: { title: 'NutriCheck', depth: 1, showBack: false },
+  Screen2: { title: 'Data Murid', depth: 2, showBack: true },
+  Screen3: { title: 'Menu Sarapan', depth: 3, showBack: true },
+  Screen4: { title: 'Hasil Gizi', depth: 4, showBack: true },
+  ScreenStatusGizi: { title: 'Status Gizi', depth: 5, showBack: true },
+  Screen5: { title: 'Grafik Riwayat Gizi', depth: 6, showBack: true },
+};
+
+const appMain = document.getElementById('app-main');
+const barTitle = document.getElementById('bar-title');
+const barBack = document.getElementById('bar-back');
+const barMenuBtn = document.getElementById('bar-menu-btn');
+const barMenu = document.getElementById('bar-menu');
+const offlineBadge = document.getElementById('offline-badge');
+
+const screenEls = new Map(
+  Object.keys(SCREENS).map((name) => [name, document.getElementById(`screen-${name}`)])
+);
+
+let currentScreen = 'Screen1';
+let selectedJenisKelamin = '';
+let screen5StartValue = '';
+
+// ==================== SESSION HELPERS ====================
+function getActiveSession() {
+  return String(dbNutri.getValue('sesiAktif', '') || '').trim();
+}
+
+function userKey(suffix) {
+  return `${getActiveSession()}_${suffix}`;
+}
+
+// ==================== FIELD VALIDATION HELPERS ====================
+function setFieldError(inputEl, errorEl, message) {
+  if (!inputEl) return;
+  if (message) {
+    inputEl.setAttribute('aria-invalid', 'true');
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+  } else {
+    inputEl.removeAttribute('aria-invalid');
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.hidden = true;
+    }
+  }
+}
+
+function clearFormErrors(form) {
+  if (!form) return;
+  for (const el of form.querySelectorAll('[aria-invalid]')) {
+    el.removeAttribute('aria-invalid');
+  }
+  for (const err of form.querySelectorAll('.field-error')) {
+    err.textContent = '';
+    err.hidden = true;
+  }
+}
+
+// ==================== SCREEN INITIALIZERS ====================
+function initScreen1() {
+  const form = document.getElementById('form-login');
+  clearFormErrors(form);
+  const txtPin = document.getElementById('txtPin');
+  if (txtPin) txtPin.value = '';
+}
+
+function initScreenBeranda() {
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+  const lblSalam = document.getElementById('lblSalam');
+  if (lblSalam) {
+    lblSalam.textContent = `Halo, ${sesi}! 👋`;
+  }
+}
+
+function initScreen2() {
+  const form = document.getElementById('form-biodata');
+  clearFormErrors(form);
+
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+
+  document.getElementById('txtNama').value = String(dbNutri.getValue(userKey('nama'), '') || '');
+  document.getElementById('txtUsia').value = String(dbNutri.getValue(userKey('usia'), '') || '');
+  document.getElementById('txtTinggi').value = String(dbNutri.getValue(userKey('tinggiBadan'), '') || '');
+  document.getElementById('txtBerat').value = String(dbNutri.getValue(userKey('beratBadan'), '') || '');
+
+  const savedJK = String(dbNutri.getValue(userKey('jenisKelamin'), '') || '');
+  selectedJenisKelamin = savedJK;
+  const lpBtn = document.getElementById('lpJenisKelamin');
+  lpBtn.textContent = savedJK || 'Pilih jenis kelamin';
+}
+
+function updateMenuPreview() {
+  const checked = Array.from(document.querySelectorAll('#menu-list input[type="checkbox"]:checked')).map(
+    (cb) => cb.value
+  );
+  const previewEl = document.getElementById('menu-preview-pill');
+  if (!previewEl) return;
+
+  if (checked.length === 0) {
+    previewEl.textContent = 'Dipilih: 0 menu • 0 kkal';
+    return;
+  }
+  const totals = calculateMenuTotals(checked);
+  previewEl.textContent = `Dipilih: ${totals.jumlahDipilih} menu • ${totals.totalKalori} kkal`;
+}
+
+function initScreen3() {
+  updateMenuPreview();
+}
+
+function initScreen4() {
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+
+  document.getElementById('lblNama').textContent = String(dbNutri.getValue(userKey('nama'), '-') || '-');
+  document.getElementById('lblUsia').textContent = `${dbNutri.getValue(userKey('usia'), '-')} tahun`;
+  document.getElementById('lblJK').textContent = String(dbNutri.getValue(userKey('jenisKelamin'), '-') || '-');
+  document.getElementById('lblTinggi').textContent = `${dbNutri.getValue(userKey('tinggiBadan'), '-')} cm`;
+  document.getElementById('lblBerat').textContent = `${dbNutri.getValue(userKey('beratBadan'), '-')} kg`;
+
+  const kalori = Number(dbNutri.getValue(userKey('totalKalori'), 0)) || 0;
+  const protein = Number(dbNutri.getValue(userKey('totalProtein'), 0)) || 0;
+  const karbohidrat = Number(dbNutri.getValue(userKey('totalKarbohidrat'), 0)) || 0;
+  const lemak = Number(dbNutri.getValue(userKey('totalLemak'), 0)) || 0;
+
+  document.getElementById('lblKalori').textContent = `${formatDecimal(kalori, 0)} kkal`;
+  document.getElementById('lblProtein').textContent = `${formatDecimal(protein, 1)} g`;
+  document.getElementById('lblKarbohidrat').textContent = `${formatDecimal(karbohidrat, 1)} g`;
+  document.getElementById('lblLemak').textContent = `${formatDecimal(lemak, 1)} g`;
+}
+
+function initScreenStatusGizi() {
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+
+  const result = evaluateStatusGizi({
+    usia: dbNutri.getValue(userKey('usia'), 0),
+    jenisKelamin: dbNutri.getValue(userKey('jenisKelamin'), ''),
+    tinggiBadan: dbNutri.getValue(userKey('tinggiBadan'), 0),
+    beratBadan: dbNutri.getValue(userKey('beratBadan'), 0),
+    asupanKalori: dbNutri.getValue(userKey('totalKalori'), 0),
+  });
+
+  document.getElementById('lblNilaiIMT').textContent = result.nilaiImtText;
+  document.getElementById('lblKategoriIMT').textContent = `Kategori : ${result.kategoriImt}`;
+
+  document.getElementById('lblTargetAKG').textContent = `${formatDecimal(result.targetAkgSarapan, 1)} kkal (25% dari ${result.targetAkgHarian} kkal/hari)`;
+  document.getElementById('lblAsupan').textContent = `${formatDecimal(result.asupanKalori, 0)} kkal`;
+  document.getElementById('lblPersenAKG').textContent = `${formatDecimal(result.persenAkg, 1)} %`;
+
+  const boxStatus = document.getElementById('boxStatus');
+  boxStatus.dataset.tone = result.statusTone;
+  document.getElementById('lblStatusAKG').textContent = `Status : ${result.statusAkg}`;
+  document.getElementById('lblSaranAKG').textContent = result.saranAkg;
+
+  dbNutri.storeValue(userKey('imt'), result.imt);
+  dbNutri.storeValue(userKey('kategoriImt'), result.kategoriImt);
+  dbNutri.storeValue(userKey('persenAkg'), result.persenAkg);
+  dbNutri.storeValue(userKey('statusAkg'), result.statusAkg);
+}
+
+function initScreen5() {
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+
+  const riwayatRaw = dbNutri.getValue(userKey('riwayatKalori'), []);
+  const riwayat = Array.isArray(riwayatRaw) ? riwayatRaw : [];
+
+  renderKaloriChart(
+    document.getElementById('chartKalori'),
+    document.getElementById('chart-a11y-tbody'),
+    riwayat
+  );
+
+  document.getElementById('txtHari').value = String(riwayat.length + 1);
+  const txtKalori = document.getElementById('txtKalori');
+  const statusEl = document.getElementById('chart-inline-status');
+
+  if (screen5StartValue !== '' && screen5StartValue !== null && screen5StartValue !== undefined) {
+    txtKalori.value = String(screen5StartValue);
+    const msg = `Kalori bekal (${screen5StartValue} kcal) siap dicatat ke grafik!`;
+    statusEl.textContent = msg;
+    statusEl.hidden = false;
+    showAlert(msg, 'info');
+    screen5StartValue = '';
+  } else {
+    txtKalori.value = '';
+    statusEl.textContent = '';
+    statusEl.hidden = true;
+  }
+}
+
+const SCREEN_INITS = {
+  Screen1: initScreen1,
+  ScreenBeranda: initScreenBeranda,
+  Screen2: initScreen2,
+  Screen3: initScreen3,
+  Screen4: initScreen4,
+  ScreenStatusGizi: initScreenStatusGizi,
+  Screen5: initScreen5,
+};
+
+// ==================== NAVIGATION & VIEW TRANSITIONS ====================
+function applyActiveScreen(screenName) {
+  const meta = SCREENS[screenName] || SCREENS.Screen1;
+  currentScreen = screenName;
+
+  for (const [name, el] of screenEls.entries()) {
+    if (!el) continue;
+    const active = name === screenName;
+    el.hidden = !active;
+    el.toggleAttribute('inert', !active);
+  }
+
+  barTitle.textContent = meta.title;
+  document.title = `${meta.title} | NutriCheck`;
+  barBack.hidden = !meta.showBack;
+
+  SCREEN_INITS[screenName]?.();
+}
+
+/**
+ * Navigate between screens with directional View Transitions & History API sync.
+ */
+function navigateTo(targetScreen, options = {}) {
+  if (!SCREENS[targetScreen]) return;
+  closeOverflowMenu();
+
+  const fromDepth = SCREENS[currentScreen]?.depth ?? 0;
+  const toDepth = SCREENS[targetScreen].depth;
+  const direction = options.direction ?? (toDepth >= fromDepth ? 'forward' : 'backward');
+  const skipHistory = Boolean(options.skipHistory);
+  const replace = Boolean(options.replace);
+
+  const updateDOM = () => {
+    applyActiveScreen(targetScreen);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    appMain?.focus({ preventScroll: true });
+  };
+
+  if (!skipHistory) {
+    const hashUrl = `#${targetScreen}`;
+    if (replace) {
+      history.replaceState({ screen: targetScreen }, '', hashUrl);
+    } else if (location.hash !== hashUrl) {
+      history.pushState({ screen: targetScreen }, '', hashUrl);
+    }
+  }
+
+  if (options.instant || !document.startViewTransition) {
+    updateDOM();
+    return;
+  }
+
+  try {
+    document.startViewTransition({
+      update: updateDOM,
+      types: [direction],
+    });
+  } catch {
+    updateDOM();
+  }
+}
+
+function goBackOneStep() {
+  if (currentScreen === 'Screen2' || currentScreen === 'Screen5') {
+    navigateTo('ScreenBeranda', { direction: 'backward' });
+  } else if (currentScreen === 'Screen3') {
+    navigateTo('Screen2', { direction: 'backward' });
+  } else if (currentScreen === 'Screen4') {
+    navigateTo('Screen3', { direction: 'backward' });
+  } else if (currentScreen === 'ScreenStatusGizi') {
+    navigateTo('Screen4', { direction: 'backward' });
+  } else if (history.length > 1) {
+    history.back();
+  }
+}
+
+// ==================== OVERFLOW MENU & DIALOGS ====================
+function closeOverflowMenu() {
+  if (!barMenu || barMenu.hidden) return;
+  barMenu.hidden = true;
+  barMenuBtn?.setAttribute('aria-expanded', 'false');
+}
+
+function populateTinyDbInspector() {
+  const container = document.getElementById('tinydb-list');
+  if (!container) return;
+  container.replaceChildren();
+  const entries = dbNutri.getSnapshot();
+  if (entries.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'sub-muted text-center';
+    empty.textContent = 'TinyDB (NutriCheckDB) masih kosong.';
+    container.appendChild(empty);
+    return;
+  }
+  for (const { tag, value } of entries) {
+    const item = document.createElement('div');
+    item.className = 'tinydb-entry';
+
+    const tagEl = document.createElement('div');
+    tagEl.className = 'tinydb-tag';
+    tagEl.textContent = tag;
+
+    const valEl = document.createElement('div');
+    valEl.className = 'tinydb-val';
+    // Mask stored PIN values so students don't accidentally expose classmates' PINs on screen
+    valEl.textContent = tag.startsWith('akun_') ? '•••• (PIN tersimpan)' : JSON.stringify(value);
+
+    item.append(tagEl, valEl);
+    container.appendChild(item);
+  }
+}
+
+function wireOverflowMenu() {
+  barMenuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nextOpen = barMenu.hidden;
+    barMenu.hidden = !nextOpen;
+    barMenuBtn.setAttribute('aria-expanded', String(nextOpen));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!barMenu.hidden && !barMenu.contains(e.target) && e.target !== barMenuBtn) {
+      closeOverflowMenu();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !barMenu.hidden) {
+      closeOverflowMenu();
+      barMenuBtn?.focus();
+    }
+  });
+
+  barMenu?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-menu-action]');
+    if (!btn) return;
+    closeOverflowMenu();
+
+    const action = btn.dataset.menuAction;
+    if (action === 'tinydb') {
+      populateTinyDbInspector();
+      await openModalDialog(document.getElementById('dlg-tinydb'));
+    } else if (action === 'about') {
+      updateSwStatusLabel();
+      await openModalDialog(document.getElementById('dlg-about'));
+    }
+  });
+}
+
+// ==================== SCREEN EVENT HANDLERS ====================
+function wireScreen1Events() {
+  const form = document.getElementById('form-login');
+  const txtNama = document.getElementById('txtNamaLogin');
+  const txtPin = document.getElementById('txtPin');
+  const errNama = document.getElementById('err-txtNamaLogin');
+  const errPin = document.getElementById('err-txtPin');
+  const togglePin = document.getElementById('toggle-pin');
+
+  togglePin?.addEventListener('click', () => {
+    const isPassword = txtPin.type === 'password';
+    txtPin.type = isPassword ? 'text' : 'password';
+    togglePin.setAttribute('aria-pressed', String(isPassword));
+    togglePin.setAttribute('aria-label', isPassword ? 'Sembunyikan PIN' : 'Tampilkan PIN');
+    togglePin.textContent = isPassword ? 'Tutup' : 'Tampil';
+  });
+
+  // Clear errors on input; validate on blur after editing
+  txtNama.addEventListener('input', () => setFieldError(txtNama, errNama, ''));
+  txtPin.addEventListener('input', () => setFieldError(txtPin, errPin, ''));
+
+  txtNama.addEventListener('blur', () => {
+    if (txtNama.value !== '' && txtNama.value.trim() === '') {
+      setFieldError(txtNama, errNama, 'Nama belum diisi!');
+    }
+  });
+
+  txtPin.addEventListener('blur', () => {
+    if (txtPin.value === '') return;
+    const res = validateLogin(txtNama.value || 'x', txtPin.value);
+    if (!res.ok && res.field === 'pin') {
+      setFieldError(txtPin, errPin, res.message);
+    }
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const result = validateLogin(txtNama.value, txtPin.value);
+    if (!result.ok) {
+      if (result.field === 'nama') {
+        setFieldError(txtNama, errNama, result.message);
+        txtNama.focus();
+      } else {
+        setFieldError(txtPin, errPin, result.message);
+        txtPin.focus();
+      }
+      showAlert(result.message, 'error');
+      return;
+    }
+
+    const { namaBersih, pin } = result;
+    const akunTag = `akun_${namaBersih}`;
+    const storedPin = dbNutri.getValue(akunTag, '');
+
+    if (storedPin === '') {
+      // Auto-register new account
+      dbNutri.storeValue(akunTag, pin);
+      dbNutri.storeValue('sesiAktif', namaBersih);
+      showAlert(`Akun baru dibuat. Selamat datang, ${namaBersih}!`, 'success');
+      navigateTo('ScreenBeranda', { direction: 'forward' });
+    } else if (String(storedPin) === pin) {
+      dbNutri.storeValue('sesiAktif', namaBersih);
+      navigateTo('ScreenBeranda', { direction: 'forward' });
+    } else {
+      setFieldError(txtPin, errPin, 'PIN salah! Coba lagi.');
+      txtPin.focus();
+      showAlert('PIN salah! Coba lagi.', 'error');
+    }
+  });
+}
+
+function wireScreenBerandaEvents() {
+  document.getElementById('btnMulai')?.addEventListener('click', () => {
+    navigateTo('Screen2', { direction: 'forward' });
+  });
+
+  document.getElementById('btnGrafik')?.addEventListener('click', () => {
+    screen5StartValue = '';
+    navigateTo('Screen5', { direction: 'forward' });
+  });
+
+  document.getElementById('btnKeluar')?.addEventListener('click', () => {
+    dbNutri.storeValue('sesiAktif', '');
+    navigateTo('Screen1', { direction: 'backward' });
+  });
+}
+
+function wireScreen2Events() {
+  const form = document.getElementById('form-biodata');
+  const txtNama = document.getElementById('txtNama');
+  const txtUsia = document.getElementById('txtUsia');
+  const txtTinggi = document.getElementById('txtTinggi');
+  const txtBerat = document.getElementById('txtBerat');
+  const lpBtn = document.getElementById('lpJenisKelamin');
+
+  const fieldMap = {
+    nama: [txtNama, document.getElementById('err-txtNama')],
+    usia: [txtUsia, document.getElementById('err-txtUsia')],
+    tinggi: [txtTinggi, document.getElementById('err-txtTinggi')],
+    berat: [txtBerat, document.getElementById('err-txtBerat')],
+    jenisKelamin: [lpBtn, document.getElementById('err-lpJenisKelamin')],
+  };
+
+  for (const [key, [el, errEl]] of Object.entries(fieldMap)) {
+    if (key === 'jenisKelamin') continue;
+    el.addEventListener('input', () => setFieldError(el, errEl, ''));
+  }
+
+  lpBtn.addEventListener('click', async () => {
+    const choice = await openModalDialog(document.getElementById('dlg-jk'));
+    if (choice === 'Laki-laki' || choice === 'Perempuan') {
+      selectedJenisKelamin = choice;
+      lpBtn.textContent = choice;
+      setFieldError(lpBtn, fieldMap.jenisKelamin[1], '');
+    }
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    for (const [el, errEl] of Object.values(fieldMap)) {
+      setFieldError(el, errEl, '');
+    }
+
+    const res = validateBiodata({
+      nama: txtNama.value,
+      usia: txtUsia.value,
+      tinggi: txtTinggi.value,
+      berat: txtBerat.value,
+      jenisKelamin: selectedJenisKelamin,
+    });
+
+    if (!res.ok) {
+      const [targetEl, errEl] = fieldMap[res.field] || [];
+      setFieldError(targetEl, errEl, res.message);
+      targetEl?.focus();
+      showAlert(res.message, 'error');
+      return;
+    }
+
+    dbNutri.storeValue(userKey('nama'), res.data.nama);
+    dbNutri.storeValue(userKey('usia'), res.data.usia);
+    dbNutri.storeValue(userKey('jenisKelamin'), res.data.jenisKelamin);
+    dbNutri.storeValue(userKey('tinggiBadan'), res.data.tinggi);
+    dbNutri.storeValue(userKey('beratBadan'), res.data.berat);
+
+    navigateTo('Screen3', { direction: 'forward' });
+  });
+}
+
+function wireScreen3Events() {
+  const form = document.getElementById('form-menu');
+  const menuList = document.getElementById('menu-list');
+
+  menuList?.addEventListener('change', updateMenuPreview);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const selectedIds = Array.from(
+      document.querySelectorAll('#menu-list input[type="checkbox"]:checked')
+    ).map((cb) => cb.value);
+
+    const totals = calculateMenuTotals(selectedIds);
+    if (!totals.ok) {
+      showAlert(totals.message, 'error');
+      document.getElementById(MENU_ITEMS[0].id)?.focus();
+      return;
+    }
+
+    dbNutri.storeValue(userKey('totalKalori'), totals.totalKalori);
+    dbNutri.storeValue(userKey('totalProtein'), totals.totalProtein);
+    dbNutri.storeValue(userKey('totalKarbohidrat'), totals.totalKarbohidrat);
+    dbNutri.storeValue(userKey('totalLemak'), totals.totalLemak);
+
+    navigateTo('Screen4', { direction: 'forward' });
+  });
+}
+
+function wireScreen4Events() {
+  document.getElementById('btnLihatStatus')?.addEventListener('click', () => {
+    navigateTo('ScreenStatusGizi', { direction: 'forward' });
+  });
+}
+
+function wireScreenStatusGiziEvents() {
+  document.getElementById('btnSimpanGrafik')?.addEventListener('click', () => {
+    screen5StartValue = dbNutri.getValue(userKey('totalKalori'), 0);
+    navigateTo('Screen5', { direction: 'forward' });
+  });
+}
+
+function wireScreen5Events() {
+  const form = document.getElementById('form-grafik');
+  const txtHari = document.getElementById('txtHari');
+  const txtKalori = document.getElementById('txtKalori');
+  const btnReset = document.getElementById('btnReset');
+  const statusEl = document.getElementById('chart-inline-status');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const check = validateChartPoint(txtHari.value, txtKalori.value);
+    if (!check.ok) {
+      showAlert(check.message, 'error');
+      (check.field === 'hari' ? txtHari : txtKalori).focus();
+      return;
+    }
+
+    const existingRaw = dbNutri.getValue(userKey('riwayatKalori'), []);
+    const riwayat = Array.isArray(existingRaw) ? existingRaw : [];
+    riwayat.push([check.hari, check.kalori]);
+    dbNutri.storeValue(userKey('riwayatKalori'), riwayat);
+
+    renderKaloriChart(
+      document.getElementById('chartKalori'),
+      document.getElementById('chart-a11y-tbody'),
+      riwayat
+    );
+
+    const msg = `Data hari ke-${check.hari} berhasil digambar ke grafik!`;
+    statusEl.textContent = msg;
+    statusEl.hidden = false;
+    showAlert(msg, 'success');
+
+    txtHari.value = String(check.hari + 1);
+    txtKalori.value = '';
+  });
+
+  btnReset?.addEventListener('click', async () => {
+    const decision = await openModalDialog(document.getElementById('dlg-reset-confirm'));
+    if (decision !== 'confirm') return;
+
+    dbNutri.storeValue(userKey('riwayatKalori'), []);
+    renderKaloriChart(
+      document.getElementById('chartKalori'),
+      document.getElementById('chart-a11y-tbody'),
+      []
+    );
+    txtHari.value = '1';
+    txtKalori.value = '';
+
+    const msg = 'Grafik dan data berhasil direset!';
+    statusEl.textContent = msg;
+    statusEl.hidden = false;
+    showAlert(msg, 'info');
+  });
+}
+
+// ==================== GLOBAL NAVIGATION & PWA SETUP ====================
+function wireGlobalNavigation() {
+  barBack?.addEventListener('click', goBackOneStep);
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-nav-back]')) {
+      goBackOneStep();
+    } else if (e.target.closest('[data-nav-home]')) {
+      navigateTo('ScreenBeranda', { direction: 'backward' });
+    }
+  });
+
+  window.addEventListener('popstate', (event) => {
+    const target = event.state?.screen || location.hash.replace('#', '') || 'Screen1';
+    const sesi = getActiveSession();
+
+    if (!sesi && target !== 'Screen1') {
+      navigateTo('Screen1', { direction: 'backward', skipHistory: true });
+      return;
+    }
+    if (sesi && target === 'Screen1') {
+      navigateTo('ScreenBeranda', { direction: 'forward', skipHistory: true });
+      return;
+    }
+
+    if (SCREENS[target]) {
+      navigateTo(target, { skipHistory: true });
+    }
+  });
+}
+
+function updateOnlineIndicator() {
+  if (!offlineBadge) return;
+  offlineBadge.hidden = navigator.onLine;
+}
+
+function updateSwStatusLabel() {
+  const el = document.getElementById('pwa-sw-status');
+  if (!el) return;
+  if (!('serviceWorker' in navigator)) {
+    el.textContent = 'Tidak didukung browser ini';
+    return;
+  }
+  el.textContent = navigator.serviceWorker.controller
+    ? 'Aktif (siap digunakan offline)'
+    : 'Terdaftar';
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', async () => {
+    try {
+      await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      updateSwStatusLabel();
+    } catch {
+      // Service Worker unavailable (e.g. non-secure non-localhost origin)
+    }
+  });
+}
+
+// ==================== BOOTSTRAP ====================
+function bootstrap() {
+  wireModalDialogs();
+  wirePwaInstall(document.getElementById('install-app'));
+  wireOverflowMenu();
+  wireGlobalNavigation();
+
+  wireScreen1Events();
+  wireScreenBerandaEvents();
+  wireScreen2Events();
+  wireScreen3Events();
+  wireScreen4Events();
+  wireScreenStatusGiziEvents();
+  wireScreen5Events();
+
+  window.addEventListener('online', updateOnlineIndicator);
+  window.addEventListener('offline', updateOnlineIndicator);
+  updateOnlineIndicator();
+
+  registerServiceWorker();
+
+  // Screen1.Initialize parity: auto-login to ScreenBeranda if `sesiAktif` is non-empty
+  const sesi = getActiveSession();
+  const requestedHash = location.hash.replace('#', '');
+  let startScreen = sesi ? 'ScreenBeranda' : 'Screen1';
+  if (sesi && SCREENS[requestedHash] && requestedHash !== 'Screen1') {
+    startScreen = requestedHash;
+  }
+
+  navigateTo(startScreen, { instant: true, replace: true });
+}
+
+bootstrap();
