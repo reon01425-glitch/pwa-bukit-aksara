@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'nutricheck-pwa-v6';
+const CACHE_VERSION = 'nutricheck-pwa-v7';
 
 const PRECACHE_ASSETS = [
   './',
@@ -7,6 +7,8 @@ const PRECACHE_ASSETS = [
   './css/styles.css',
   './js/tinydb.js',
   './js/nutrition.js',
+  './js/clouddb.js',
+  './js/cloud-config.js',
   './js/imt-anak-lms.js',
   './js/chart.js',
   './js/ui.js',

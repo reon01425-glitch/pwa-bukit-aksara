@@ -110,6 +110,57 @@ Semua angka di layar memakai format Indonesia (koma desimal, mis. `13,7 g`).
    ```bash
    npm test
    ```
+4. Untuk menguji skema database online di PostgreSQL sungguhan (PGlite, tanpa akun Supabase):
+   ```bash
+   npm install
+   npm run test:sql
+   ```
+
+---
+
+## Database Online (Supabase)
+
+Secara bawaan data murid hanya tersimpan di HP (TinyDB / `localStorage`). Kalau database online diaktifkan, data murid ikut tersimpan di Supabase, mirip komponen **CloudDB** di App Inventor. Murid bisa ganti HP tanpa kehilangan data, dan guru bisa melihat rekap seluruh kelas.
+
+**Cara kerja**
+- Login murid tetap **nama + PIN 4 angka**. Nama baru otomatis dibuat akunnya.
+- PIN disimpan sebagai hash bcrypt, bukan teks asli. Setelah **5x salah PIN**, akun dikunci **5 menit**.
+- Data selalu disimpan di HP dulu, lalu dikirim ke Supabase. Kalau offline, data menunggu di antrean dan dikirim otomatis saat online lagi.
+- Saat login, data online disalin ke HP. Data lama yang hanya ada di HP ikut dikirim ke online.
+- Murid hanya bisa membaca dan mengubah datanya sendiri. Semua tabel dikunci, dan aplikasi hanya bisa lewat fungsi `nc_*` di [`supabase/schema.sql`](supabase/schema.sql).
+- Akun **baru** hanya bisa dibuat saat online. Murid yang pernah login di HP itu tetap bisa masuk saat offline.
+
+**Langkah memasang (sekali saja)**
+1. Buat project gratis di [supabase.com](https://supabase.com). Pilih region **Southeast Asia (Singapore)**.
+2. Buka **SQL Editor**, tempel seluruh isi `supabase/schema.sql`, lalu klik **Run**.
+3. Buka **Project Settings → API Keys**, salin **Project URL** dan **publishable key** (atau *anon key*). Isi keduanya ke `js/cloud-config.js`:
+   ```js
+   export const CLOUD_CONFIG = Object.freeze({
+     url: 'https://xxxxxxxx.supabase.co',
+     anonKey: 'sb_publishable_xxxxxxxx',
+   });
+   ```
+   Kunci ini memang publik dan aman ada di kode. **Jangan** pernah memasukkan *secret key* / *service_role key*.
+4. Buat akun guru:
+   - **Authentication → Users → Add user**: isi email & password guru, centang *Auto Confirm User*.
+   - Di **SQL Editor** jalankan (ganti nama & email):
+     ```sql
+     insert into public.guru (user_id, nama)
+     select id, 'Nama Guru' from auth.users where email = 'guru@sekolah.sch.id'
+     on conflict (user_id) do update set nama = excluded.nama;
+     ```
+5. Supaya murid tidak bisa mendaftar akun email sendiri lewat Supabase Auth, matikan **Authentication → Sign In / Providers → Allow new users to sign up**. Login murid tidak memakai fitur ini, jadi tetap jalan.
+6. Commit & push. Setelah ter-deploy, guru membuka **`/guru.html`** (mis. `https://pwa-bukit-aksara.vercel.app/guru.html`) untuk melihat rekap dan mengunduh CSV untuk Excel.
+
+**Hal yang perlu diingat**
+- Data berisi tinggi, berat, dan status gizi anak, termasuk data pribadi anak (UU No. 27/2022 tentang Pelindungan Data Pribadi). Pakai nama panggilan, minta izin sekolah atau orang tua, dan batasi siapa saja yang jadi guru di tabel `guru`.
+- Menghapus data murid: **Table Editor → murid** lalu hapus barisnya. Data, sesi, dan riwayatnya ikut terhapus.
+- Murid lupa PIN: hapus baris murid itu lalu daftar ulang. Atau ganti PIN-nya lewat SQL Editor:
+  ```sql
+  update public.murid set pin_hash = extensions.crypt('1234', extensions.gen_salt('bf', 8)), gagal_masuk = 0, kunci_sampai = null
+  where nama_login = 'budi';
+  ```
+- Project Supabase gratis akan dijeda kalau tidak dipakai 7 hari. Buka dashboard untuk mengaktifkannya lagi.
 
 ---
 

@@ -6,6 +6,10 @@
   "description": "Progressive Web App (PWA) konversi dari proyek acuan MIT App Inventor NutriCheck_Acuan9 untuk pembelajaran PjBL di SD Bukit Aksara Semarang.",
   "scripts": {
     "start": "python3 -m http.server 4173",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:sql": "node tests/sql/schema.sqltest.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

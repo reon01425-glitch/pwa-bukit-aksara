@@ -1,4 +1,6 @@
-import { dbNutri } from './tinydb.js';
+import { TinyDB, dbNutri } from './tinydb.js';
+import { CloudDB } from './clouddb.js';
+import { CLOUD_CONFIG } from './cloud-config.js';
 import {
   MENU_CATEGORIES,
   MENU_ITEMS,
@@ -52,6 +54,48 @@ function userKey(suffix) {
   return `${getActiveSession()}_${suffix}`;
 }
 
+// ==================== CLOUDDB (DATABASE ONLINE) ====================
+// Aktif hanya bila js/cloud-config.js diisi. Kalau kosong, aplikasi tetap 100% lokal seperti App Inventor TinyDB.
+const cloud = new CloudDB({
+  config: CLOUD_CONFIG,
+  localDb: dbNutri,
+  metaDb: new TinyDB('NutriCheckCloud'),
+});
+
+/** Simpan data milik murid yang sedang masuk: ke HP dulu, lalu (bila aktif) ke database online. */
+function simpanData(field, value) {
+  dbNutri.storeValue(userKey(field), value);
+  cloud.simpan(getActiveSession(), field, value);
+  updateCloudStatus();
+}
+
+/** Teks kecil di Beranda tentang status penyimpanan online. */
+function updateCloudStatus() {
+  const el = document.getElementById('lblCloudStatus');
+  if (!el) return;
+  const sesi = getActiveSession();
+  if (!cloud.aktif || !sesi) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const menunggu = Object.keys(cloud.antrean(sesi)).length > 0;
+  if (!cloud.token(sesi)) {
+    el.textContent = 'Data tersimpan di HP ini. Masuk lagi saat online supaya ikut tersimpan online.';
+  } else if (menunggu || !navigator.onLine) {
+    el.textContent = 'Data tersimpan di HP ini dan akan dikirim online saat ada internet.';
+  } else {
+    el.textContent = 'Data tersimpan online. Bisa dibuka dari HP lain dengan nama & PIN yang sama.';
+  }
+}
+
+async function kirimAntreanCloud() {
+  const sesi = getActiveSession();
+  if (!cloud.aktif || !sesi) return;
+  await cloud.kirimAntrean(sesi).catch(() => {});
+  updateCloudStatus();
+}
+
 // ==================== FIELD VALIDATION HELPERS ====================
 function setFieldError(inputEl, errorEl, message) {
   if (!inputEl) return;
@@ -99,6 +143,7 @@ function initScreenBeranda() {
   if (lblSalam) {
     lblSalam.textContent = `Halo, ${sesi}! 👋`;
   }
+  updateCloudStatus();
 }
 
 function initScreen2() {
@@ -298,10 +343,10 @@ function initScreenStatusGizi() {
   document.getElementById('lblStatusAKG').textContent = `Status : ${result.statusAkg}`;
   document.getElementById('lblSaranAKG').textContent = result.saranAkg;
 
-  dbNutri.storeValue(userKey('imt'), result.imt);
-  dbNutri.storeValue(userKey('kategoriImt'), result.kategoriImt);
-  dbNutri.storeValue(userKey('persenAkg'), result.persenAkg);
-  dbNutri.storeValue(userKey('statusAkg'), result.statusAkg);
+  simpanData('imt', result.imt);
+  simpanData('kategoriImt', result.kategoriImt);
+  simpanData('persenAkg', result.persenAkg);
+  simpanData('statusAkg', result.statusAkg);
 }
 
 function initScreen5() {
@@ -533,8 +578,12 @@ function wireScreen1Events() {
     }
   });
 
-  form.addEventListener('submit', (e) => {
+  const btnMasuk = form.querySelector('button[type="submit"]');
+  let sedangMasuk = false;
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (sedangMasuk) return;
     const result = validateLogin(txtNama.value, txtPin.value);
     if (!result.ok) {
       if (result.field === 'nama') {
@@ -550,6 +599,55 @@ function wireScreen1Events() {
 
     const { namaBersih, pin } = result;
     const akunTag = `akun_${namaBersih}`;
+
+    if (cloud.aktif) {
+      const labelAsli = btnMasuk?.textContent;
+      sedangMasuk = true;
+      if (btnMasuk) {
+        btnMasuk.disabled = true;
+        btnMasuk.textContent = 'Memeriksa...';
+      }
+      try {
+        const online = await cloud.masuk(namaBersih, pin);
+        if (online.ok) {
+          resetPerUserForms();
+          dbNutri.storeValue(akunTag, pin); // supaya tetap bisa masuk di HP ini saat offline
+          dbNutri.storeValue('sesiAktif', namaBersih);
+          await cloud.sinkronMasuk(namaBersih).catch(() => {});
+          showAlert(
+            online.baru ? `Akun baru dibuat. Selamat datang, ${namaBersih}!` : `Selamat datang lagi, ${namaBersih}!`,
+            'success'
+          );
+          navigateTo('ScreenBeranda', { direction: 'forward' });
+          return;
+        }
+        if (!online.offline) {
+          const pesan =
+            online.kode === 'TERKUNCI'
+              ? 'Terlalu banyak salah PIN. Tunggu 5 menit lalu coba lagi.'
+              : online.kode === 'PIN_SALAH'
+                ? 'PIN salah! Coba lagi.'
+                : 'Gagal masuk. Coba lagi sebentar lagi.';
+          setFieldError(txtPin, errPin, pesan);
+          txtPin.focus();
+          showAlert(pesan, 'error');
+          return;
+        }
+        // Offline: lanjut ke pemeriksaan lokal di bawah (hanya untuk akun yang pernah masuk di HP ini).
+        if (dbNutri.getValue(akunTag, '') === '') {
+          const pesan = 'Tidak ada internet. Akun baru hanya bisa dibuat saat online.';
+          showAlert(pesan, 'error');
+          return;
+        }
+      } finally {
+        sedangMasuk = false;
+        if (btnMasuk) {
+          btnMasuk.disabled = false;
+          btnMasuk.textContent = labelAsli;
+        }
+      }
+    }
+
     const storedPin = dbNutri.getValue(akunTag, '');
 
     if (storedPin === '' || String(storedPin) === pin) {
@@ -584,6 +682,8 @@ function wireScreenBerandaEvents() {
   });
 
   document.getElementById('btnKeluar')?.addEventListener('click', () => {
+    const sesiLama = getActiveSession();
+    if (cloud.aktif && sesiLama) cloud.keluar(sesiLama).catch(() => {});
     dbNutri.storeValue('sesiAktif', '');
     resetPerUserForms();
     const txtNamaLogin = document.getElementById('txtNamaLogin');
@@ -644,11 +744,11 @@ function wireScreen2Events() {
       return;
     }
 
-    dbNutri.storeValue(userKey('nama'), res.data.nama);
-    dbNutri.storeValue(userKey('usia'), res.data.usia);
-    dbNutri.storeValue(userKey('jenisKelamin'), res.data.jenisKelamin);
-    dbNutri.storeValue(userKey('tinggiBadan'), res.data.tinggi);
-    dbNutri.storeValue(userKey('beratBadan'), res.data.berat);
+    simpanData('nama', res.data.nama);
+    simpanData('usia', res.data.usia);
+    simpanData('jenisKelamin', res.data.jenisKelamin);
+    simpanData('tinggiBadan', res.data.tinggi);
+    simpanData('beratBadan', res.data.berat);
 
     navigateTo('Screen3', { direction: 'forward' });
   });
@@ -673,10 +773,10 @@ function wireScreen3Events() {
       return;
     }
 
-    dbNutri.storeValue(userKey('totalKalori'), totals.totalKalori);
-    dbNutri.storeValue(userKey('totalProtein'), totals.totalProtein);
-    dbNutri.storeValue(userKey('totalKarbohidrat'), totals.totalKarbohidrat);
-    dbNutri.storeValue(userKey('totalLemak'), totals.totalLemak);
+    simpanData('totalKalori', totals.totalKalori);
+    simpanData('totalProtein', totals.totalProtein);
+    simpanData('totalKarbohidrat', totals.totalKarbohidrat);
+    simpanData('totalLemak', totals.totalLemak);
 
     navigateTo('Screen4', { direction: 'forward' });
   });
@@ -714,7 +814,7 @@ function wireScreen5Events() {
     const existingRaw = dbNutri.getValue(userKey('riwayatKalori'), []);
     const riwayat = Array.isArray(existingRaw) ? existingRaw : [];
     riwayat.push([check.hari, check.kalori]);
-    dbNutri.storeValue(userKey('riwayatKalori'), riwayat);
+    simpanData('riwayatKalori', riwayat);
 
     renderKaloriChart(
       document.getElementById('chartKalori'),
@@ -735,7 +835,7 @@ function wireScreen5Events() {
     const decision = await openModalDialog(document.getElementById('dlg-reset-confirm'));
     if (decision !== 'confirm') return;
 
-    dbNutri.storeValue(userKey('riwayatKalori'), []);
+    simpanData('riwayatKalori', []);
     renderKaloriChart(
       document.getElementById('chartKalori'),
       document.getElementById('chart-a11y-tbody'),
@@ -838,10 +938,13 @@ function bootstrap() {
   wireScreen5Events();
 
   window.addEventListener('online', updateOnlineIndicator);
+  window.addEventListener('online', kirimAntreanCloud);
+  window.addEventListener('offline', updateCloudStatus);
   window.addEventListener('offline', updateOnlineIndicator);
   updateOnlineIndicator();
 
   registerServiceWorker();
+  kirimAntreanCloud();
 
   // Screen1.Initialize parity: auto-login to ScreenBeranda if `sesiAktif` is non-empty
   const sesi = getActiveSession();
