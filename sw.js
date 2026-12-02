@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'nutricheck-pwa-v1';
+const CACHE_VERSION = 'nutricheck-pwa-v6';
 
 const PRECACHE_ASSETS = [
   './',
@@ -7,6 +7,7 @@ const PRECACHE_ASSETS = [
   './css/styles.css',
   './js/tinydb.js',
   './js/nutrition.js',
+  './js/imt-anak-lms.js',
   './js/chart.js',
   './js/ui.js',
   './js/app.js',
@@ -21,8 +22,11 @@ const PRECACHE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  // cache: 'reload' = ambil langsung dari server, bukan dari cache HTTP browser yang mungkin versi lama.
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_ASSETS))
+    caches
+      .open(CACHE_VERSION)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -66,7 +70,7 @@ self.addEventListener('fetch', (event) => {
   // Stale-while-revalidate for static app shell & assets
   event.respondWith(
     caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
+      const networkFetch = fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();

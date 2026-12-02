@@ -4,6 +4,8 @@
  * and automatic Y-axis / X-axis scaling, plus accessible data table sync.
  */
 
+import { formatAngka } from './nutrition.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function createSvgEl(tag, attrs = {}) {
@@ -34,7 +36,7 @@ export function renderKaloriChart(container, tbody, rawPoints) {
       const tdX = document.createElement('td');
       tdX.textContent = String(x);
       const tdY = document.createElement('td');
-      tdY.textContent = String(y);
+      tdY.textContent = formatAngka(y);
       tr.append(tdX, tdY);
       tbody.appendChild(tr);
     }
@@ -107,7 +109,7 @@ export function renderKaloriChart(container, tbody, rawPoints) {
       'font-size': 11,
       'font-weight': 600,
     });
-    label.textContent = String(val);
+    label.textContent = formatAngka(val);
     svg.appendChild(label);
   }
 
@@ -203,7 +205,7 @@ export function renderKaloriChart(container, tbody, rawPoints) {
       'font-size': 10.5,
       'font-weight': 700,
     });
-    valLabel.textContent = String(y);
+    valLabel.textContent = formatAngka(y);
     svg.appendChild(valLabel);
   }
 

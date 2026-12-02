@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 import { TinyDB } from '../js/tinydb.js';
 import {
+  MENU_CATEGORIES,
   MENU_ITEMS,
+  menuLabel,
   calculateMenuTotals,
   evaluateStatusGizi,
   formatDecimal,
@@ -126,8 +128,44 @@ test('Screen2: validateBiodata checks all 12 branches & age 4..12 boundaries', (
   assert.equal(validateBiodata({ ...base, usia: '12', berat: '38,5' }).data.berat, 38.5);
 });
 
+test('Screen3: daftar menu bekal sesuai kesepakatan murid', () => {
+  const disepakati = {
+    karbohidrat: ['Nasi putih', 'Nasi merah', 'Nasi goreng', 'Roti', 'Mie'],
+    lauk: ['Telur', 'Ayam', 'Ikan', 'Nugget', 'Sosis', 'Daging'],
+    sayur: ['Sayur bening', 'Tumis sayur', 'Lalapan'],
+    buah: ['Pisang', 'Jeruk', 'Apel', 'Semangka', 'Pear', 'Mangga', 'Melon', 'Anggur', 'Pepaya', 'Kelengkeng', 'Strawberry'],
+    minuman: ['Air putih', 'Susu', 'Jus', 'Minuman kemasan'],
+    snack: ['Puding', 'Makanan kemasan', 'Makanan basah', 'Permen'],
+  };
+  assert.deepEqual(MENU_CATEGORIES.map((k) => k.id), Object.keys(disepakati));
+  for (const [kategori, names] of Object.entries(disepakati)) {
+    assert.deepEqual(
+      MENU_ITEMS.filter((i) => i.kategori === kategori).map((i) => i.shortName),
+      names,
+      `kategori ${kategori}`
+    );
+  }
+  assert.equal(MENU_ITEMS.length, 33);
+  assert.equal(new Set(MENU_ITEMS.map((i) => i.id)).size, 33, 'id harus unik');
+
+  for (const item of MENU_ITEMS) {
+    for (const key of ['kalori', 'protein', 'karbohidrat', 'lemak', 'gram']) {
+      assert.ok(Number.isFinite(item[key]) && item[key] >= 0, `${item.id}.${key}`);
+    }
+    assert.ok(item.sumber, `${item.id} wajib punya sumber`);
+    // Nama perwakilan (mis. biskuit) tidak boleh muncul di label yang dilihat murid
+    assert.ok(menuLabel(item).startsWith(item.shortName), `${item.id} label`);
+  }
+
+  assert.equal(menuLabel(MENU_ITEMS[0]), 'Nasi putih (¾ gelas = 100 g)');
+  const kemasan = MENU_ITEMS.find((i) => i.id === 'cbMakananKemasan');
+  assert.equal(menuLabel(kemasan), 'Makanan kemasan (1 bungkus kecil = 40 g)');
+  assert.ok(!/biskuit/i.test(menuLabel(kemasan)));
+  const nugget = MENU_ITEMS.find((i) => i.id === 'cbNugget');
+  assert.equal(menuLabel(nugget), 'Nugget (3 potong = ± 50 g)');
+});
+
 test('Screen3: TKPI menu totals and empty selection guard', () => {
-  assert.equal(MENU_ITEMS.length, 5);
   assert.deepEqual(calculateMenuTotals([]), {
     ok: false,
     message: 'Pilih minimal satu menu sarapan!',
@@ -139,15 +177,26 @@ test('Screen3: TKPI menu totals and empty selection guard', () => {
     dipilihNames: [],
   });
 
-  // All 5 items checked
-  const all = calculateMenuTotals(MENU_ITEMS.map((i) => i.id));
-  assert.equal(all.ok, true);
-  assert.equal(all.jumlahDipilih, 5);
-  assert.equal(all.totalKalori, 481.4);
-  assert.equal(all.totalProtein, 26.4);
-  assert.equal(all.totalKarbohidrat, 61.9);
-  assert.equal(all.totalLemak, 13.3);
-  assert.equal(formatDecimal(all.totalKalori, 0), '481');
+  // Menu acuan lama (nasi, ayam, susu, pisang) tetap bernilai sama
+  const acuan = calculateMenuTotals(['cbNasi', 'cbAyamGoreng', 'cbSusu', 'cbBuah']);
+  assert.equal(acuan.totalKalori, 454.4);
+  assert.equal(acuan.totalProtein, 25.1);
+
+  // Contoh bekal: nasi putih + telur + sayur bening + pisang + air putih
+  const bekal = calculateMenuTotals(['cbNasi', 'cbTelur', 'cbSayurBening', 'cbBuah', 'cbAirPutih']);
+  assert.equal(bekal.ok, true);
+  assert.equal(bekal.jumlahDipilih, 5);
+  assert.equal(bekal.totalKalori, 395.1);
+  assert.equal(bekal.totalProtein, 13.7);
+  assert.equal(bekal.totalKarbohidrat, 56.5);
+  assert.equal(bekal.totalLemak, 12);
+  assert.deepEqual(bekal.dipilihNames, ['Nasi putih', 'Telur', 'Sayur bening', 'Pisang', 'Air putih']);
+  assert.equal(formatDecimal(bekal.totalKalori, 0), '395');
+
+  // Hanya air putih: tetap dianggap memilih menu, kalori 0
+  const air = calculateMenuTotals(['cbAirPutih']);
+  assert.equal(air.ok, true);
+  assert.equal(air.totalKalori, 0);
 });
 
 test('ScreenStatusGizi: AKG targets by age/gender, IMT categories, and AKG thresholds', () => {
@@ -163,7 +212,7 @@ test('ScreenStatusGizi: AKG targets by age/gender, IMT categories, and AKG thres
   assert.equal(age6.targetAkgSarapan, 350);
   assert.equal(age6.persenAkg, 70);
   assert.equal(age6.statusAkg, 'CUKUP (Seimbang)');
-  assert.equal(age6.kategoriImt, 'Kurus');
+  assert.equal(age6.kategoriImt, 'Gizi baik (normal)'); // IMT 15,1 normal untuk anak 6 th
 
   // Age 7..9 -> 1650 * 0.25 = 412.5
   const age8 = evaluateStatusGizi({
@@ -176,7 +225,7 @@ test('ScreenStatusGizi: AKG targets by age/gender, IMT categories, and AKG thres
   assert.equal(age8.targetAkgHarian, 1650);
   assert.equal(age8.targetAkgSarapan, 412.5);
   assert.equal(age8.statusAkg, 'KURANG (Defisit Energi)');
-  assert.equal(age8.kategoriImt, 'Kurus');
+  assert.equal(age8.kategoriImt, 'Gizi lebih'); // IMT 17,8: 'Kurus' di batas dewasa, gizi lebih untuk anak 8 th
 
   // Age 11 Male -> 2000 * 0.25 = 500; 100% boundary = 500 -> CUKUP
   const boy11Exact100 = evaluateStatusGizi({
@@ -190,14 +239,14 @@ test('ScreenStatusGizi: AKG targets by age/gender, IMT categories, and AKG thres
   assert.equal(boy11Exact100.targetAkgSarapan, 500);
   assert.equal(boy11Exact100.persenAkg, 100);
   assert.equal(boy11Exact100.statusAkg, 'CUKUP (Seimbang)');
-  assert.equal(boy11Exact100.kategoriImt, 'Normal');
+  assert.equal(boy11Exact100.kategoriImt, 'Gizi lebih'); // IMT 20,0: "Normal" di batas dewasa, z +1,29 untuk anak 11 th
 
   // Age 11 Female -> 1900 * 0.25 = 475; 481.4 / 475 = 101.3% -> BERLEBIH
   const girl11Surplus = evaluateStatusGizi({
     usia: 11,
     jenisKelamin: 'Perempuan',
     tinggiBadan: 140,
-    beratBadan: 60, // IMT = 30.6 -> Obesitas
+    beratBadan: 60, // IMT = 30,6 -> z +3,07 -> Obesitas
     asupanKalori: 481.4,
   });
   assert.equal(girl11Surplus.targetAkgHarian, 1900);

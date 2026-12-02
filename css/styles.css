@@ -560,6 +560,56 @@ form {
   gap: 8px;
 }
 
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-group + .menu-group {
+  margin-top: 10px;
+}
+
+.menu-group-title {
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--color-status-box);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--color-primary-dark);
+}
+
+/* ==================== INFO MAKANAN BASI (SCREEN 3) ==================== */
+.info-basi {
+  margin-top: 12px;
+  border-left: 5px solid var(--color-warn-text);
+  background-color: var(--color-warn-bg);
+}
+
+.info-basi p {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.info-basi-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--color-warn-text);
+}
+
+.info-basi-sub {
+  font-weight: 700;
+}
+
+.info-basi-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .menu-check-item {
   display: flex;
   align-items: center;
@@ -962,13 +1012,7 @@ dialog::backdrop {
   transform: translate(-50%, 0);
 }
 
-.nutri-toast[data-tone="error"] {
-  background-color: var(--color-btn-danger);
-}
-
-.nutri-toast[data-tone="success"] {
-  background-color: var(--color-chart);
-}
+/* Semua notifikasi (info, error, success) sengaja satu warna cokelat tua #3E2723. */
 
 .toast-close-btn {
   appearance: none;

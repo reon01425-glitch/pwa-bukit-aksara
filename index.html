@@ -290,33 +290,8 @@
               <fieldset class="menu-fieldset">
                 <legend id="lblPetunjuk" class="card-title legend-title">Silakan pilih sesuai dengan bekal yang dibawa</legend>
 
-                <div class="menu-list" id="menu-list">
-                  <label class="menu-check-item" for="cbNasi">
-                    <input type="checkbox" id="cbNasi" name="menu" value="cbNasi" class="menu-checkbox">
-                    <span class="menu-text">Nasi (¾ gelas = 100 g)</span>
-                    <span class="menu-kcal">180 kkal</span>
-                  </label>
-                  <label class="menu-check-item" for="cbSayurSop">
-                    <input type="checkbox" id="cbSayurSop" name="menu" value="cbSayurSop" class="menu-checkbox">
-                    <span class="menu-text">Sayur Sop (1 gelas = 100 g)</span>
-                    <span class="menu-kcal">27 kkal</span>
-                  </label>
-                  <label class="menu-check-item" for="cbSusu">
-                    <input type="checkbox" id="cbSusu" name="menu" value="cbSusu" class="menu-checkbox">
-                    <span class="menu-text">Susu (1 gelas = 200 g)</span>
-                    <span class="menu-kcal">122 kkal</span>
-                  </label>
-                  <label class="menu-check-item" for="cbAyamGoreng">
-                    <input type="checkbox" id="cbAyamGoreng" name="menu" value="cbAyamGoreng" class="menu-checkbox">
-                    <span class="menu-text">Ayam Goreng (1 potong sedang = 40 g)</span>
-                    <span class="menu-kcal">98,4 kkal</span>
-                  </label>
-                  <label class="menu-check-item" for="cbBuah">
-                    <input type="checkbox" id="cbBuah" name="menu" value="cbBuah" class="menu-checkbox">
-                    <span class="menu-text">Buah Pisang Ambon (1 buah sedang = 50 g)</span>
-                    <span class="menu-kcal">54 kkal</span>
-                  </label>
-                </div>
+                <!-- Diisi otomatis dari MENU_ITEMS (js/nutrition.js), dikelompokkan per kategori -->
+                <div class="menu-list" id="menu-list"></div>
               </fieldset>
 
               <div class="menu-preview-pill" id="menu-preview-pill" aria-live="polite">
@@ -324,10 +299,25 @@
               </div>
 
               <p class="source-note">
-                Sumber: nilai gizi dari Tabel Komposisi Pangan Indonesia (TKPI) Kemenkes 2020; ukuran porsi dari Permenkes RI No. 41 Tahun 2014 (Pedoman Gizi Seimbang).
+                Sumber: nilai gizi dari Tabel Komposisi Pangan Indonesia (TKPI) Kemenkes 2020; ukuran porsi dari Permenkes RI No. 41 Tahun 2014 (Pedoman Gizi Seimbang). Menu yang tidak ada di TKPI dihitung memakai makanan yang paling mirip, dan porsi bertanda ± adalah perkiraan.
               </p>
             </div>
           </article>
+
+          <aside class="card info-basi" aria-labelledby="hdrInfoBasi">
+            <div class="card-body">
+              <h2 id="hdrInfoBasi" class="info-basi-title">Aplikasi ini tidak bisa mendeteksi makanan basi</h2>
+              <p>NutriCheck hanya menghitung kandungan gizi dari menu yang kamu pilih. Aplikasi tidak bisa melihat, mencium, atau memeriksa bekalmu, jadi kamu sendiri yang harus mengecek apakah bekal masih layak dimakan.</p>
+              <p class="info-basi-sub">Jangan dimakan kalau bekal:</p>
+              <ul class="info-basi-list">
+                <li>berbau asam atau tidak sedap,</li>
+                <li>berlendir, berair, atau teksturnya berubah,</li>
+                <li>berjamur atau warnanya berubah,</li>
+                <li>rasanya aneh (asam/pahit) atau kemasannya menggembung.</li>
+              </ul>
+              <p><strong>Supaya bekal tidak cepat basi:</strong> tutup rapat kotak bekal, jangan campur kuah dengan nasi, simpan di tempat sejuk (jangan di bawah sinar matahari), dan habiskan sebelum siang. Kalau ragu, lebih baik jangan dimakan dan beri tahu guru.</p>
+            </div>
+          </aside>
 
           <div class="btn-stack">
             <button type="submit" id="btnLanjutMenu" class="btn btn-primary btn-full">Lanjut</button>
@@ -407,7 +397,12 @@
             <h2 id="lblHdrIMT" class="card-title">Indeks Massa Tubuh (IMT)</h2>
             <p id="lblNilaiIMT" class="imt-value">-</p>
             <p id="lblKategoriIMT" class="imt-category">Kategori : -</p>
-            <p class="source-note">*Batas kategori bersifat umum dan bukan diagnosis medis.</p>
+            <p class="source-note">
+              Sumber: kategori IMT menurut Umur (IMT/U) dari Permenkes RI No. 2 Tahun 2020 tentang Standar Antropometri Anak; tabel acuan dari WHO Child Growth Standards 2006 (usia sampai 5 tahun) dan WHO Growth Reference 2007 (usia 5–19 tahun).
+            </p>
+            <p class="source-note">
+              *Untuk anak tidak memakai batas IMT orang dewasa. Usia dihitung dari tahun yang diisi, jadi hasilnya perkiraan dan bukan diagnosis medis.
+            </p>
           </div>
         </article>
 

@@ -1,8 +1,12 @@
 import { dbNutri } from './tinydb.js';
 import {
+  MENU_CATEGORIES,
   MENU_ITEMS,
+  menuLabel,
   calculateMenuTotals,
+  cekPrasyaratLayar,
   evaluateStatusGizi,
+  formatAngka,
   formatDecimal,
   validateBiodata,
   validateChartPoint,
@@ -130,11 +134,113 @@ function updateMenuPreview() {
     return;
   }
   const totals = calculateMenuTotals(checked);
-  previewEl.textContent = `Dipilih: ${totals.jumlahDipilih} menu • ${totals.totalKalori} kkal`;
+  previewEl.textContent = `Dipilih: ${totals.jumlahDipilih} menu • ${angkaID.format(totals.totalKalori)} kkal`;
+}
+
+const angkaID = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+
+/** Angka gaya Indonesia (koma desimal); teks non-angka seperti '-' ditampilkan apa adanya. */
+function formatAngkaAtauStrip(value) {
+  return value === '' || value === '-' || !Number.isFinite(Number(value)) ? '-' : formatAngka(value);
+}
+
+/**
+ * Bangun checkbox menu bekal dari MENU_ITEMS, dikelompokkan per kategori.
+ * Dipanggil sekali saat aplikasi dimulai.
+ */
+function renderMenuList() {
+  const menuList = document.getElementById('menu-list');
+  if (!menuList) return;
+  menuList.replaceChildren();
+
+  for (const kategori of MENU_CATEGORIES) {
+    const items = MENU_ITEMS.filter((item) => item.kategori === kategori.id);
+    if (items.length === 0) continue;
+
+    const group = document.createElement('div');
+    group.className = 'menu-group';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-labelledby', `menu-group-${kategori.id}`);
+
+    const heading = document.createElement('h3');
+    heading.className = 'menu-group-title';
+    heading.id = `menu-group-${kategori.id}`;
+    heading.textContent = kategori.title;
+    group.appendChild(heading);
+
+    for (const item of items) {
+      const label = document.createElement('label');
+      label.className = 'menu-check-item';
+      label.htmlFor = item.id;
+
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = item.id;
+      input.name = 'menu';
+      input.value = item.id;
+      input.className = 'menu-checkbox';
+
+      const text = document.createElement('span');
+      text.className = 'menu-text';
+      text.textContent = menuLabel(item);
+
+      const kcal = document.createElement('span');
+      kcal.className = 'menu-kcal';
+      kcal.textContent = `${angkaID.format(item.kalori)} kkal`;
+
+      label.append(input, text, kcal);
+      group.appendChild(label);
+    }
+    menuList.appendChild(group);
+  }
+}
+
+/**
+ * Arahkan murid ke layar yang harus diisi dulu bila layar ini dibuka sebelum waktunya
+ * (bookmark, ketik alamat #ScreenStatusGizi, atau tombol back). Mengembalikan false bila dialihkan.
+ */
+function pastikanPrasyarat(layar) {
+  const cek = cekPrasyaratLayar(layar, {
+    biodata: {
+      nama: dbNutri.getValue(userKey('nama'), ''),
+      usia: dbNutri.getValue(userKey('usia'), ''),
+      tinggi: dbNutri.getValue(userKey('tinggiBadan'), ''),
+      berat: dbNutri.getValue(userKey('beratBadan'), ''),
+      jenisKelamin: dbNutri.getValue(userKey('jenisKelamin'), ''),
+    },
+    totalKalori: dbNutri.getValue(userKey('totalKalori'), ''),
+  });
+  if (cek.ok) return true;
+  navigateTo(cek.redirect, { direction: 'backward', replace: true });
+  showAlert(cek.message, 'info');
+  return false;
 }
 
 function initScreen3() {
+  const sesi = getActiveSession();
+  if (!sesi) {
+    navigateTo('Screen1', { direction: 'backward', replace: true });
+    return;
+  }
+  if (!pastikanPrasyarat('Screen3')) return;
   updateMenuPreview();
+}
+
+/**
+ * Bersihkan sisa isian dari pengguna sebelumnya saat sesi berganti (masuk/keluar),
+ * supaya centang menu murid A tidak terlihat oleh murid B di perangkat yang sama.
+ * (Di App Inventor, setiap layar dibuat ulang sehingga isian otomatis kosong.)
+ */
+function resetPerUserForms() {
+  for (const cb of document.querySelectorAll('#menu-list input[type="checkbox"]')) {
+    cb.checked = false;
+  }
+  updateMenuPreview();
+  const statusEl = document.getElementById('chart-inline-status');
+  if (statusEl) {
+    statusEl.textContent = '';
+    statusEl.hidden = true;
+  }
 }
 
 function initScreen4() {
@@ -143,12 +249,13 @@ function initScreen4() {
     navigateTo('Screen1', { direction: 'backward', replace: true });
     return;
   }
+  if (!pastikanPrasyarat('Screen4')) return;
 
   document.getElementById('lblNama').textContent = String(dbNutri.getValue(userKey('nama'), '-') || '-');
   document.getElementById('lblUsia').textContent = `${dbNutri.getValue(userKey('usia'), '-')} tahun`;
   document.getElementById('lblJK').textContent = String(dbNutri.getValue(userKey('jenisKelamin'), '-') || '-');
-  document.getElementById('lblTinggi').textContent = `${dbNutri.getValue(userKey('tinggiBadan'), '-')} cm`;
-  document.getElementById('lblBerat').textContent = `${dbNutri.getValue(userKey('beratBadan'), '-')} kg`;
+  document.getElementById('lblTinggi').textContent = `${formatAngkaAtauStrip(dbNutri.getValue(userKey('tinggiBadan'), '-'))} cm`;
+  document.getElementById('lblBerat').textContent = `${formatAngkaAtauStrip(dbNutri.getValue(userKey('beratBadan'), '-'))} kg`;
 
   const kalori = Number(dbNutri.getValue(userKey('totalKalori'), 0)) || 0;
   const protein = Number(dbNutri.getValue(userKey('totalProtein'), 0)) || 0;
@@ -167,6 +274,7 @@ function initScreenStatusGizi() {
     navigateTo('Screen1', { direction: 'backward', replace: true });
     return;
   }
+  if (!pastikanPrasyarat('ScreenStatusGizi')) return;
 
   const result = evaluateStatusGizi({
     usia: dbNutri.getValue(userKey('usia'), 0),
@@ -177,9 +285,11 @@ function initScreenStatusGizi() {
   });
 
   document.getElementById('lblNilaiIMT').textContent = result.nilaiImtText;
-  document.getElementById('lblKategoriIMT').textContent = `Kategori : ${result.kategoriImt}`;
+  document.getElementById('lblKategoriIMT').textContent = Number.isFinite(result.zScoreImt)
+    ? `Kategori : ${result.kategoriImt} (z-skor IMT/U ${formatDecimal(result.zScoreImt, 2)})`
+    : `Kategori : ${result.kategoriImt}`;
 
-  document.getElementById('lblTargetAKG').textContent = `${formatDecimal(result.targetAkgSarapan, 1)} kkal (25% dari ${result.targetAkgHarian} kkal/hari)`;
+  document.getElementById('lblTargetAKG').textContent = `${formatDecimal(result.targetAkgSarapan, 1)} kkal (25% dari ${formatAngka(result.targetAkgHarian)} kkal/hari)`;
   document.getElementById('lblAsupan').textContent = `${formatDecimal(result.asupanKalori, 0)} kkal`;
   document.getElementById('lblPersenAKG').textContent = `${formatDecimal(result.persenAkg, 1)} %`;
 
@@ -215,8 +325,8 @@ function initScreen5() {
   const statusEl = document.getElementById('chart-inline-status');
 
   if (screen5StartValue !== '' && screen5StartValue !== null && screen5StartValue !== undefined) {
-    txtKalori.value = String(screen5StartValue);
-    const msg = `Kalori bekal (${screen5StartValue} kcal) siap dicatat ke grafik!`;
+    txtKalori.value = formatAngka(screen5StartValue);
+    const msg = `Kalori bekal (${formatAngka(screen5StartValue)} kkal) siap dicatat ke grafik!`;
     statusEl.textContent = msg;
     statusEl.hidden = false;
     showAlert(msg, 'info');
@@ -442,6 +552,10 @@ function wireScreen1Events() {
     const akunTag = `akun_${namaBersih}`;
     const storedPin = dbNutri.getValue(akunTag, '');
 
+    if (storedPin === '' || String(storedPin) === pin) {
+      resetPerUserForms();
+    }
+
     if (storedPin === '') {
       // Auto-register new account
       dbNutri.storeValue(akunTag, pin);
@@ -471,6 +585,9 @@ function wireScreenBerandaEvents() {
 
   document.getElementById('btnKeluar')?.addEventListener('click', () => {
     dbNutri.storeValue('sesiAktif', '');
+    resetPerUserForms();
+    const txtNamaLogin = document.getElementById('txtNamaLogin');
+    if (txtNamaLogin) txtNamaLogin.value = '';
     navigateTo('Screen1', { direction: 'backward' });
   });
 }
@@ -684,6 +801,16 @@ function updateSwStatusLabel() {
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  // Saat versi baru aplikasi terpasang (CACHE_VERSION di sw.js naik), muat ulang sekali
+  // supaya tampilan tidak tercampur antara file lama dari cache dan file baru.
+  const sudahDikendalikan = Boolean(navigator.serviceWorker.controller);
+  let sudahMuatUlang = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!sudahDikendalikan || sudahMuatUlang) return;
+    sudahMuatUlang = true;
+    location.reload();
+  });
+
   window.addEventListener('load', async () => {
     try {
       await navigator.serviceWorker.register('./sw.js', { scope: './' });
@@ -697,6 +824,7 @@ function registerServiceWorker() {
 // ==================== BOOTSTRAP ====================
 function bootstrap() {
   wireModalDialogs();
+  renderMenuList();
   wirePwaInstall(document.getElementById('install-app'));
   wireOverflowMenu();
   wireGlobalNavigation();
