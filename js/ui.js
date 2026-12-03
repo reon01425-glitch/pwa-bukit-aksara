@@ -206,7 +206,7 @@ export function wirePwaInstall(installButton) {
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = undefined;
     installButton.hidden = true;
-    showAlert('NutriCheck berhasil dipasang di perangkatmu!', 'success');
+    showAlert('CekGizi berhasil dipasang di perangkatmu!', 'success');
   });
 
   installButton.addEventListener('click', async () => {
@@ -217,7 +217,7 @@ export function wirePwaInstall(installButton) {
       if (supportsWebInstall) {
         await navigator.install();
         installButton.hidden = true;
-        showAlert('NutriCheck berhasil dipasang atau dibuka.', 'success');
+        showAlert('CekGizi berhasil dipasang atau dibuka.', 'success');
       } else if (deferredInstallPrompt) {
         const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = undefined;
@@ -225,7 +225,7 @@ export function wirePwaInstall(installButton) {
         const { outcome } = await promptEvent.userChoice;
         if (outcome === 'accepted') {
           installButton.hidden = true;
-          showAlert('NutriCheck sedang dipasang...', 'success');
+          showAlert('CekGizi sedang dipasang...', 'success');
         } else {
           showAlert('Pemasangan aplikasi dibatalkan.', 'info');
         }

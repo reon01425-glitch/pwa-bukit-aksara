@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "NutriCheck — Pemantau Gizi & Bekal Sehat",
-  "short_name": "NutriCheck",
+  "name": "CekGizi — Pemantau Gizi & Bekal Sehat",
+  "short_name": "CekGizi",
   "description": "Aplikasi edukasi pemantau gizi, IMT, dan kecukupan energi bekal sehat siswa SD Bukit Aksara Semarang.",
   "start_url": "./",
   "scope": "./",

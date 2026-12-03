@@ -1,4 +1,4 @@
-# NutriCheck PWA (Acuan Pembelajaran SD Bukit Aksara Semarang)
+# CekGizi PWA (Acuan Pembelajaran SD Bukit Aksara Semarang)
 
 Aplikasi **Progressive Web App (PWA)** ini adalah hasil konversi 1:1 dari proyek MIT App Inventor 2 **`NutriCheck_Acuan9`** (`NutriCheck_Acuan9.aia` / `NutriCheck_Acuan7.apk`) agar dapat dijalankan langsung di peramban laptop/Chromebook laboratorium sekolah maupun dipasang (*Install App*) di ponsel Android/iOS tanpa perlu menginstal file `.apk`.
 
@@ -9,7 +9,7 @@ Aplikasi **Progressive Web App (PWA)** ini adalah hasil konversi 1:1 dari proyek
 | Layar MIT App Inventor | Judul ActionBar | Implementasi PWA |
 | :--- | :--- | :--- |
 | `Screen1` | `Masuk` | Login/Daftar otomatis berbasis `TinyDB` (`akun_<nama>`, `sesiAktif`), validasi 4 digit PIN angka (termasuk PIN berawalan `0`), tombol tampilkan PIN. |
-| `ScreenBeranda` | `NutriCheck` | Kartu sambutan personal (`Halo, <nama>! 👋`), poster edukasi `IMG_0837.jpeg`, pintasan ke Grafik Riwayat Gizi, dan tombol Keluar. |
+| `ScreenBeranda` | `CekGizi` | Kartu sambutan personal (`Halo, <nama>! 👋`), poster edukasi `IMG_0837.png`, pintasan ke Grafik Riwayat Gizi, dan tombol Keluar. |
 | `Screen2` | `Data Murid` | Formulir biodata lengkap (`Nama`, `Usia 4–12 tahun`, dialog pemilih `Jenis kelamin`, `Tinggi badan`, `Berat badan`) dengan 12 cabang validasi identik, ditambah batas wajar tinggi 80–200 cm dan berat 8–150 kg untuk menolak salah ketik. |
 | `Screen3` | `Menu Sarapan` | 33 menu bekal yang disepakati murid, dikelompokkan per kategori (lihat tabel di bawah), plus kartu info bahwa aplikasi tidak bisa mendeteksi makanan basi. |
 | `Screen4` | `Hasil Gizi` | Ringkasan biodata murid dan akumulasi zat gizi (`Kalori`, `Protein`, `Karbohidrat`, `Lemak`). |
@@ -63,7 +63,7 @@ Daftar menu adalah hasil kesepakatan murid. Datanya ada di `MENU_ITEMS` dalam [`
 > **Catatan makanan basi:** aplikasi hanya menghitung gizi dari menu yang dipilih dan **tidak bisa mendeteksi makanan basi** (tidak ada kamera/sensor bau). Karena itu layar Menu Sarapan menampilkan kartu berisi tanda-tanda bekal basi dan cara menyimpan bekal.
 
 Tambahan ramah pengajaran:
-- **Inspeksi TinyDB (`NutriCheckDB`)** di menu `⋮` ActionBar agar guru dan siswa dapat melihat langsung pasangan **Tag &rarr; Value** yang tersimpan di perangkat (PIN tetap disamarkan demi privasi siswa).
+- **Inspeksi TinyDB (`CekGiziDB`)** di menu `⋮` ActionBar agar guru dan siswa dapat melihat langsung pasangan **Tag &rarr; Value** yang tersimpan di perangkat (PIN tetap disamarkan demi privasi siswa).
 - **Dukungan Offline Penuh** melalui Service Worker (`sw.js`) sehingga setelah dibuka sekali, aplikasi tetap berjalan di kelas meskipun Wi-Fi sekolah terputus.
 
 ---
@@ -96,9 +96,9 @@ Semua angka di layar memakai format Indonesia (koma desimal, mis. `13,7 g`).
 
 ## Cara Menjalankan Secara Lokal
 
-1. Masuk ke folder `nutricheck-pwa`:
+1. Masuk ke folder `pwa-bukit-aksara`:
    ```bash
-   cd nutricheck-pwa
+   cd pwa-bukit-aksara
    npm start
    ```
    Atau langsung dengan Python:
@@ -166,17 +166,17 @@ Secara bawaan data murid hanya tersimpan di HP (TinyDB / `localStorage`). Kalau 
 
 ## Cara Deploy (Hosting Gratis untuk Sekolah)
 
-Karena seluruh aplikasi berupa berkas statis HTML/CSS/JS tanpa proses *build*, folder `nutricheck-pwa/` dapat langsung diunggah ke:
-- **GitHub Pages** (aktifkan Pages pada folder/branch yang berisi `nutricheck-pwa`)
-- **Netlify / Cloudflare Pages / Vercel** (unggah langsung folder `nutricheck-pwa`)
-- **Firebase Hosting** (`public: "."` di dalam `nutricheck-pwa`)
+Karena seluruh aplikasi berupa berkas statis HTML/CSS/JS tanpa proses *build*, folder `pwa-bukit-aksara/` dapat langsung diunggah ke:
+- **GitHub Pages** (aktifkan Pages pada folder/branch yang berisi `pwa-bukit-aksara`)
+- **Netlify / Cloudflare Pages / Vercel** (unggah langsung folder `pwa-bukit-aksara`)
+- **Firebase Hosting** (`public: "."` di dalam `pwa-bukit-aksara`)
 
-Semua jalur aset dan Service Worker memakai path relatif (`./`), sehingga tetap berfungsi baik di domain utama (`https://contoh.web.app/`) maupun di subfolder (`https://username.github.io/nutricheck-pwa/`).
+Semua jalur aset dan Service Worker memakai path relatif (`./`), sehingga tetap berfungsi baik di domain utama (`https://contoh.web.app/`) maupun di subfolder (`https://username.github.io/pwa-bukit-aksara/`).
 
 ---
 
 ## Cara Memasang sebagai Aplikasi (Install PWA)
 
-- **Android (Chrome/Edge):** Buka tautan web NutriCheck, lalu tekan tombol **Pasang** di ActionBar atau menu browser **⋮ &rarr; Tambahkan ke layar utama / Install app**.
+- **Android (Chrome/Edge):** Buka tautan web CekGizi, lalu tekan tombol **Pasang** di ActionBar atau menu browser **⋮ &rarr; Tambahkan ke layar utama / Install app**.
 - **iOS / iPadOS (Safari):** Buka tautan di Safari, tekan ikon **Bagikan (Share)** lalu pilih **Add to Home Screen (Tambah ke Layar Utama)**.
 - **Desktop / Chromebook (Chrome/Edge):** Klik tombol **Pasang** di ActionBar atau ikon instalasi pada bilah alamat browser.

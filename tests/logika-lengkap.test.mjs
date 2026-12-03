@@ -1,5 +1,5 @@
 /**
- * Positive & negative testing lengkap untuk semua cabang logika murni NutriCheck
+ * Positive & negative testing lengkap untuk semua cabang logika murni CekGizi
  * (js/nutrition.js dan js/tinydb.js). Alur layar (app.js) diuji E2E di browser.
  */
 import { describe, test } from 'node:test';
@@ -377,7 +377,7 @@ describe('Bentrok label penyimpanan (akun_<nama> vs <nama>_<isian>)', () => {
   });
 
   test('skenario bug lama: murid "akun" tidak bisa lagi menimpa PIN murid "nama"', () => {
-    const db = new TinyDB('NutriCheckDB', createMockStorage());
+    const db = new TinyDB('CekGiziDB', createMockStorage());
     db.storeValue('akun_nama', '1111'); // PIN murid "nama"
     const login = validateLogin('akun', '2222');
     assert.equal(login.ok, false);
@@ -512,26 +512,26 @@ describe('round2 & formatDecimal', () => {
 describe('TinyDB', () => {
   test('positif: simpan & baca teks, angka, list; data bertahan di instance baru', () => {
     const storage = createMockStorage();
-    const db = new TinyDB('NutriCheckDB', storage);
+    const db = new TinyDB('CekGiziDB', storage);
     db.storeValue('akun_budi', '0123');
     db.storeValue('budi_usia', 11);
     db.storeValue('budi_riwayatKalori', [[1, 395.1]]);
-    const db2 = new TinyDB('NutriCheckDB', storage);
+    const db2 = new TinyDB('CekGiziDB', storage);
     assert.equal(db2.getValue('akun_budi'), '0123');
     assert.equal(db2.getValue('budi_usia'), 11);
     assert.deepEqual(db2.getValue('budi_riwayatKalori'), [[1, 395.1]]);
-    assert.equal(storage.getItem('NutriCheckDB:akun_budi'), '"0123"');
+    assert.equal(storage.getItem('CekGiziDB:akun_budi'), '"0123"');
   });
 
   test('positif: nilai default bila tag tidak ada (default bawaan teks kosong)', () => {
-    const db = new TinyDB('NutriCheckDB', createMockStorage());
+    const db = new TinyDB('CekGiziDB', createMockStorage());
     assert.equal(db.getValue('tidakAda'), '');
     assert.equal(db.getValue('tidakAda', 0), 0);
     assert.deepEqual(db.getValue('tidakAda', []), []);
   });
 
   test('isolasi: list yang dibaca/disimpan tidak bisa mengubah isi database lewat referensi', () => {
-    const db = new TinyDB('NutriCheckDB', createMockStorage());
+    const db = new TinyDB('CekGiziDB', createMockStorage());
     const asli = [[1, 100]];
     db.storeValue('riwayat', asli);
     asli.push([2, 200]);
@@ -542,7 +542,7 @@ describe('TinyDB', () => {
 
   test('namespace terpisah tidak saling melihat data', () => {
     const storage = createMockStorage();
-    new TinyDB('NutriCheckDB', storage).storeValue('x', 1);
+    new TinyDB('CekGiziDB', storage).storeValue('x', 1);
     const lain = new TinyDB('DBLain', storage);
     assert.equal(lain.getValue('x', 'kosong'), 'kosong');
     assert.deepEqual(lain.getTags(), []);
@@ -550,27 +550,27 @@ describe('TinyDB', () => {
 
   test('getTags terurut, getSnapshot, clearTag, clearAll hanya namespace sendiri', () => {
     const storage = createMockStorage({ 'Lain:keep': '"ya"' });
-    const db = new TinyDB('NutriCheckDB', storage);
+    const db = new TinyDB('CekGiziDB', storage);
     db.storeValue('b', 2);
     db.storeValue('a', 1);
     assert.deepEqual(db.getTags(), ['a', 'b']);
     assert.deepEqual(db.getSnapshot(), [{ tag: 'a', value: 1 }, { tag: 'b', value: 2 }]);
     db.clearTag('a');
     assert.equal(db.getValue('a', 'hilang'), 'hilang');
-    assert.equal(storage.getItem('NutriCheckDB:a'), null);
+    assert.equal(storage.getItem('CekGiziDB:a'), null);
     db.clearAll();
     assert.deepEqual(db.getTags(), []);
-    assert.equal(storage.getItem('NutriCheckDB:b'), null);
+    assert.equal(storage.getItem('CekGiziDB:b'), null);
     assert.equal(storage.getItem('Lain:keep'), '"ya"');
   });
 
   test('negatif: data rusak (bukan JSON) di storage tetap terbaca sebagai teks', () => {
-    const db = new TinyDB('NutriCheckDB', createMockStorage({ 'NutriCheckDB:rusak': 'bukan json{' }));
+    const db = new TinyDB('CekGiziDB', createMockStorage({ 'CekGiziDB:rusak': 'bukan json{' }));
     assert.equal(db.getValue('rusak'), 'bukan json{');
   });
 
   test('negatif: tanpa storage / storage error -> tetap jalan di memori', () => {
-    const tanpa = new TinyDB('NutriCheckDB', null);
+    const tanpa = new TinyDB('CekGiziDB', null);
     tanpa.storeValue('a', 1);
     assert.equal(tanpa.getValue('a'), 1);
 
@@ -583,11 +583,45 @@ describe('TinyDB', () => {
       setItem() { throw new Error('QuotaExceeded'); },
       removeItem() { throw new Error('blocked'); },
     };
-    const db = new TinyDB('NutriCheckDB', error);
+    const db = new TinyDB('CekGiziDB', error);
     assert.doesNotThrow(() => db.storeValue('a', 1));
     assert.equal(db.getValue('a'), 1);
     assert.equal(db.getValue('b', 'def'), 'def');
     assert.doesNotThrow(() => db.clearTag('a'));
     assert.doesNotThrow(() => db.clearAll());
+  });
+});
+
+// =====================================================================
+describe('Ganti nama NutriCheck -> CekGizi: data lama di HP ikut pindah', async () => {
+  const { pindahkanNamespace } = await import('../js/tinydb.js');
+
+  test('positif: semua data NutriCheckDB pindah ke CekGiziDB dan terbaca TinyDB baru', () => {
+    const storage = createMockStorage({
+      'NutriCheckDB:akun_budi': '"0123"',
+      'NutriCheckDB:budi_usia': '11',
+      'NutriCheckDB:sesiAktif': '"budi"',
+      'AplikasiLain:x': '1',
+    });
+    assert.equal(pindahkanNamespace('NutriCheckDB', 'CekGiziDB', storage), 3);
+    const db = new TinyDB('CekGiziDB', storage);
+    assert.equal(db.getValue('akun_budi'), '0123');
+    assert.equal(db.getValue('budi_usia'), 11);
+    assert.equal(storage.getItem('NutriCheckDB:budi_usia'), null);
+    assert.equal(storage.getItem('AplikasiLain:x'), '1');
+    assert.equal(pindahkanNamespace('NutriCheckDB', 'CekGiziDB', storage), 0); // kedua kali: tidak ada lagi
+  });
+
+  test('data yang sudah ada di namespace baru tidak ditimpa data lama', () => {
+    const storage = createMockStorage({ 'NutriCheckDB:budi_usia': '10', 'CekGiziDB:budi_usia': '12' });
+    pindahkanNamespace('NutriCheckDB', 'CekGiziDB', storage);
+    assert.equal(storage.getItem('CekGiziDB:budi_usia'), '12');
+  });
+
+  test('negatif: storage kosong/diblokir/nama sama tidak membuat error', () => {
+    assert.equal(pindahkanNamespace('NutriCheckDB', 'CekGiziDB', null), 0);
+    assert.equal(pindahkanNamespace('A', 'A', createMockStorage({ 'A:x': '1' })), 0);
+    const rusak = { get length() { throw new Error('blocked'); } };
+    assert.equal(pindahkanNamespace('NutriCheckDB', 'CekGiziDB', rusak), 0);
   });
 });

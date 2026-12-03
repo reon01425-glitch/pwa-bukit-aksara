@@ -98,8 +98,8 @@ function buatServer() {
 
 function buatCloud(server, config = { url: 'https://contoh.supabase.co/', anonKey: 'sb_publishable_abc' }) {
   const storage = createMockStorage();
-  const localDb = new TinyDB('NutriCheckDB', storage);
-  const metaDb = new TinyDB('NutriCheckCloud', storage);
+  const localDb = new TinyDB('CekGiziDB', storage);
+  const metaDb = new TinyDB('CekGiziCloud', storage);
   const cloud = new CloudDB({ config, localDb, metaDb, fetchImpl: server?.fetchImpl, jedaKirimMs: 5 });
   return { cloud, localDb, metaDb, storage };
 }
@@ -251,8 +251,8 @@ describe('CloudDB: simpan & antrean', () => {
     cloud.batalkanJadwal('budi');
     const cloud2 = new CloudDB({
       config: { url: 'https://contoh.supabase.co', anonKey: 'k' },
-      localDb: new TinyDB('NutriCheckDB', storage),
-      metaDb: new TinyDB('NutriCheckCloud', storage),
+      localDb: new TinyDB('CekGiziDB', storage),
+      metaDb: new TinyDB('CekGiziCloud', storage),
       fetchImpl: server.fetchImpl,
     });
     server.offline = false;

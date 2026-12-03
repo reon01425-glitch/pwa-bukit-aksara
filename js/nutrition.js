@@ -1,5 +1,5 @@
 /**
- * Pure domain logic for NutriCheck (`NutriCheck_Acuan9` parity).
+ * Pure domain logic for CekGizi (`NutriCheck_Acuan9` parity).
  * Covers Screen1 login/PIN validation, Screen2 biodata validation,
  * Screen3 TKPI Kemenkes 2020 breakfast menu calculations,
  * ScreenStatusGizi IMT menurut umur (Permenkes RI No. 2/2020) & AKG Permenkes RI No. 28/2019 + No. 41/2014,

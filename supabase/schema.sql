@@ -1,5 +1,5 @@
 -- =====================================================================
--- NutriCheck: database online (Supabase / PostgreSQL)
+-- CekGizi: database online (Supabase / PostgreSQL)
 --
 -- Cara pakai: buka Supabase Dashboard -> SQL Editor -> tempel seluruh file ini -> Run.
 -- Aman dijalankan ulang (idempotent): tabel tidak dihapus, fungsi diganti versi terbaru.

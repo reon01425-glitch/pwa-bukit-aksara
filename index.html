@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4E2E1A">
-  <meta name="description" content="NutriCheck: Aplikasi pemantau gizi, IMT, dan kecukupan energi bekal sehat siswa kelas 6 SD Bukit Aksara Semarang.">
+  <meta name="description" content="CekGizi: Aplikasi pemantau gizi, IMT, dan kecukupan energi bekal sehat siswa kelas 6 SD Bukit Aksara Semarang.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="NutriCheck">
-  <title>Masuk | NutriCheck</title>
+  <meta name="apple-mobile-web-app-title" content="CekGizi">
+  <title>Masuk | CekGizi</title>
 
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
@@ -42,7 +42,7 @@
       <!-- ActionBar overflow menu -->
       <div id="bar-menu" class="overflow-menu" role="menu" aria-labelledby="bar-menu-btn" hidden>
         <button type="button" class="overflow-item" role="menuitem" data-menu-action="tinydb">
-          Inspeksi TinyDB (NutriCheckDB)
+          Inspeksi TinyDB (CekGiziDB)
         </button>
         <button type="button" class="overflow-item" role="menuitem" data-menu-action="about">
           Tentang &amp; Status PWA
@@ -63,11 +63,11 @@
             decoding="async"
           >
           <img
-            src="./assets/logo_nutricheck.png"
-            alt="Logo NutriCheck"
-            width="600"
-            height="125"
-            class="logo-nutricheck"
+            src="./assets/logo_cekgizi.png"
+            alt="Logo CekGizi"
+            width="900"
+            height="426"
+            class="logo-cekgizi"
             decoding="async"
           >
           <p class="sub-muted text-center">
@@ -152,13 +152,13 @@
           </div>
         </article>
 
-        <article class="card">
-          <div class="card-body card-body-tight">
+        <article class="card card-poster">
+          <div class="card-body">
             <img
-              src="./assets/IMG_0837.jpeg"
+              src="./assets/IMG_0837.png"
               alt="Poster edukasi bekal sehat anak SD Bukit Aksara"
-              width="1200"
-              height="1697"
+              width="1697"
+              height="1200"
               class="hero-poster"
               loading="lazy"
               decoding="async"
@@ -309,7 +309,7 @@
           <aside class="card info-basi" aria-labelledby="hdrInfoBasi">
             <div class="card-body">
               <h2 id="hdrInfoBasi" class="info-basi-title">Aplikasi ini tidak bisa mendeteksi makanan basi</h2>
-              <p>NutriCheck hanya menghitung kandungan gizi dari menu yang kamu pilih. Aplikasi tidak bisa melihat, mencium, atau memeriksa bekalmu, jadi kamu sendiri yang harus mengecek apakah bekal masih layak dimakan.</p>
+              <p>CekGizi hanya menghitung kandungan gizi dari menu yang kamu pilih. Aplikasi tidak bisa melihat, mencium, atau memeriksa bekalmu, jadi kamu sendiri yang harus mengecek apakah bekal masih layak dimakan.</p>
               <p class="info-basi-sub">Jangan dimakan kalau bekal:</p>
               <ul class="info-basi-list">
                 <li>berbau asam atau tidak sedap,</li>
@@ -549,7 +549,7 @@
   <!-- TinyDB Inspector Dialog (Teacher & Student Debugging Tool) -->
   <dialog id="dlg-tinydb" class="nutri-dialog nutri-dialog-wide" closedby="any" aria-labelledby="dlg-tinydb-title">
     <div class="dialog-header-row">
-      <h2 id="dlg-tinydb-title" class="dialog-title">Inspeksi TinyDB (NutriCheckDB)</h2>
+      <h2 id="dlg-tinydb-title" class="dialog-title">Inspeksi TinyDB (CekGiziDB)</h2>
       <form method="dialog">
         <button type="submit" value="close" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
       </form>
@@ -564,7 +564,7 @@
   <!-- About & PWA Status Dialog -->
   <dialog id="dlg-about" class="nutri-dialog" closedby="any" aria-labelledby="dlg-about-title">
     <div class="dialog-header-row">
-      <h2 id="dlg-about-title" class="dialog-title">Tentang NutriCheck PWA</h2>
+      <h2 id="dlg-about-title" class="dialog-title">Tentang CekGizi PWA</h2>
       <form method="dialog">
         <button type="submit" value="close" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
       </form>
@@ -579,7 +579,7 @@
       </div>
       <div class="info-row">
         <dt>Penyimpanan</dt>
-        <dd>TinyDB lokal (NutriCheckDB)</dd>
+        <dd>TinyDB lokal (CekGiziDB)</dd>
       </div>
       <div class="info-row">
         <dt>Mode Offline</dt>

@@ -7,7 +7,7 @@ import { buatCsv, susunBarisRekap } from './guru-rekap.js';
 
 const url = String(CLOUD_CONFIG.url || '').trim().replace(/\/+$/, '');
 const anonKey = String(CLOUD_CONFIG.anonKey || '').trim();
-const KUNCI_SESI = 'NutriCheckGuru:token';
+const KUNCI_SESI = 'CekGiziGuru:token';
 
 const $ = (id) => document.getElementById(id);
 let barisTerakhir = [];
@@ -138,7 +138,7 @@ function unduhCsv() {
   const a = document.createElement('a');
   const tanggal = new Date().toISOString().slice(0, 10);
   a.href = URL.createObjectURL(blob);
-  a.download = `rekap-nutricheck-${tanggal}.csv`;
+  a.download = `rekap-cekgizi-${tanggal}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

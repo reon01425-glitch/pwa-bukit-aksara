@@ -1,5 +1,5 @@
 /**
- * CloudDB: penghubung NutriCheck ke database online Supabase.
+ * CloudDB: penghubung CekGizi ke database online Supabase.
  * Setara komponen CloudDB di MIT App Inventor: data tetap disimpan per "tag", hanya saja tempatnya di internet.
  *
  * Cara kerja

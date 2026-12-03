@@ -22,7 +22,7 @@ import { openModalDialog, showAlert, wireModalDialogs, wirePwaInstall } from './
  */
 const SCREENS = {
   Screen1: { title: 'Masuk', depth: 0, showBack: false },
-  ScreenBeranda: { title: 'NutriCheck', depth: 1, showBack: false },
+  ScreenBeranda: { title: 'CekGizi', depth: 1, showBack: false },
   Screen2: { title: 'Data Murid', depth: 2, showBack: true },
   Screen3: { title: 'Menu Sarapan', depth: 3, showBack: true },
   Screen4: { title: 'Hasil Gizi', depth: 4, showBack: true },
@@ -59,7 +59,7 @@ function userKey(suffix) {
 const cloud = new CloudDB({
   config: CLOUD_CONFIG,
   localDb: dbNutri,
-  metaDb: new TinyDB('NutriCheckCloud'),
+  metaDb: new TinyDB('CekGiziCloud'),
 });
 
 /** Simpan data milik murid yang sedang masuk: ke HP dulu, lalu (bila aktif) ke database online. */
@@ -406,7 +406,7 @@ function applyActiveScreen(screenName) {
   }
 
   barTitle.textContent = meta.title;
-  document.title = `${meta.title} | NutriCheck`;
+  document.title = meta.title === 'CekGizi' ? 'CekGizi' : `${meta.title} | CekGizi`;
   barBack.hidden = !meta.showBack;
 
   SCREEN_INITS[screenName]?.();
@@ -484,7 +484,7 @@ function populateTinyDbInspector() {
   if (entries.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'sub-muted text-center';
-    empty.textContent = 'TinyDB (NutriCheckDB) masih kosong.';
+    empty.textContent = 'TinyDB (CekGiziDB) masih kosong.';
     container.appendChild(empty);
     return;
   }

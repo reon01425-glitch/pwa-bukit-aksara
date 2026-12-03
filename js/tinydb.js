@@ -1,10 +1,10 @@
 /**
- * TinyDB parity implementation for MIT App Inventor's `TinyDB` (`Namespace = "NutriCheckDB"`).
- * Persists tag-value pairs in localStorage under `"NutriCheckDB:"` and mirrors reads in an
+ * TinyDB parity implementation for MIT App Inventor's `TinyDB` (`Namespace = "CekGiziDB"`).
+ * Persists tag-value pairs in localStorage under `"CekGiziDB:"` and mirrors reads in an
  * in-memory Map for instant (< 0.1ms) lookups and safe fallback when storage is unavailable.
  */
 
-const DEFAULT_NAMESPACE = 'NutriCheckDB';
+const DEFAULT_NAMESPACE = 'CekGiziDB';
 
 function getDefaultStorage() {
   try {
@@ -19,7 +19,7 @@ function getDefaultStorage() {
 
 export class TinyDB {
   /**
-   * @param {string} [namespace='NutriCheckDB']
+   * @param {string} [namespace='CekGiziDB']
    * @param {Storage | null} [storage]
    */
   constructor(namespace = DEFAULT_NAMESPACE, storage = getDefaultStorage()) {
@@ -168,5 +168,35 @@ export class TinyDB {
     }));
   }
 }
+
+/**
+ * Pindahkan data dari namespace lama ke namespace baru (sekali saja, saat aplikasi dibuka).
+ * Dipakai waktu nama aplikasi berganti dari NutriCheck ke CekGizi supaya data murid di HP tidak hilang.
+ * Data yang sudah ada di namespace baru tidak ditimpa.
+ * @returns {number} jumlah data yang dipindahkan
+ */
+export function pindahkanNamespace(lama, baru, storage = getDefaultStorage()) {
+  if (!storage || !lama || !baru || lama === baru) return 0;
+  let jumlah = 0;
+  try {
+    const kunciLama = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const k = storage.key(i);
+      if (k && k.startsWith(`${lama}:`)) kunciLama.push(k);
+    }
+    for (const k of kunciLama) {
+      const kunciBaru = `${baru}:${k.slice(lama.length + 1)}`;
+      if (storage.getItem(kunciBaru) === null) storage.setItem(kunciBaru, storage.getItem(k));
+      storage.removeItem(k);
+      jumlah += 1;
+    }
+  } catch {
+    // Storage diblokir: biarkan, aplikasi tetap jalan dengan data kosong.
+  }
+  return jumlah;
+}
+
+pindahkanNamespace('NutriCheckDB', DEFAULT_NAMESPACE);
+pindahkanNamespace('NutriCheckCloud', 'CekGiziCloud');
 
 export const dbNutri = new TinyDB(DEFAULT_NAMESPACE);

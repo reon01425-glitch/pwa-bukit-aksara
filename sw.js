@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'nutricheck-pwa-v7';
+const CACHE_VERSION = 'cekgizi-pwa-v9';
 
 const PRECACHE_ASSETS = [
   './',
@@ -14,8 +14,8 @@ const PRECACHE_ASSETS = [
   './js/ui.js',
   './js/app.js',
   './assets/logo_bukit_aksara.png',
-  './assets/logo_nutricheck.png',
-  './assets/IMG_0837.jpeg',
+  './assets/logo_cekgizi.png',
+  './assets/IMG_0837.png',
   './icons/favicon-32.png',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

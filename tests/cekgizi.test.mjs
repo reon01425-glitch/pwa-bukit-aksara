@@ -43,7 +43,7 @@ function createMockStorage() {
 
 test('TinyDB: storeValue, getValue, default fallback, leading-zero PIN, tag isolation, snapshot', () => {
   const storage = createMockStorage();
-  const db = new TinyDB('NutriCheckDB', storage);
+  const db = new TinyDB('CekGiziDB', storage);
 
   assert.equal(db.getValue('sesiAktif', ''), '');
   db.storeValue('akun_budi', '0123');
@@ -54,7 +54,7 @@ test('TinyDB: storeValue, getValue, default fallback, leading-zero PIN, tag isol
   ]);
 
   // Re-hydrate a second TinyDB instance from same storage to verify persistence
-  const db2 = new TinyDB('NutriCheckDB', storage);
+  const db2 = new TinyDB('CekGiziDB', storage);
   assert.equal(db2.getValue('akun_budi', ''), '0123');
   assert.equal(db2.getValue('sesiAktif', ''), 'budi');
   assert.deepEqual(db2.getValue('budi_riwayatKalori', []), [
