@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'cekgizi-pwa-v9';
+const CACHE_VERSION = 'cekgizi-pwa-v10';
 
 const PRECACHE_ASSETS = [
   './',
@@ -38,7 +38,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('cekgizi-pwa-') && k !== CACHE_VERSION)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -52,17 +56,19 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    const isGuruPage = url.pathname === '/guru.html' || url.pathname.endsWith('/guru.html');
+    const cacheKey = isGuruPage ? './guru.html' : './index.html';
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE_VERSION).then((cache) => cache.put(cacheKey, copy));
           }
           return response;
         })
         .catch(async () => {
-          const cached = await caches.match('./index.html');
+          const cached = await caches.match(cacheKey);
           return cached || Response.error();
         })
     );

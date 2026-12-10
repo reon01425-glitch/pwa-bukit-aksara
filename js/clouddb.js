@@ -32,9 +32,10 @@ const TAG_CLOUD_SET = new Set(TAG_CLOUD);
 
 /** Dilempar saat server tidak bisa dihubungi (tidak ada internet, timeout, atau server error). */
 export class CloudOfflineError extends Error {
-  constructor(message = 'Tidak bisa terhubung ke database online.') {
+  constructor(message = 'Tidak bisa terhubung ke database online.', reason = 'NETWORK') {
     super(message);
     this.name = 'CloudOfflineError';
+    this.reason = reason;
   }
 }
 
@@ -57,6 +58,18 @@ export class CloudDB {
     this.timeoutMs = timeoutMs;
     this.jedaKirimMs = jedaKirimMs;
     this.timerKirim = new Map();
+    this.inFlightKirim = new Map();
+    this.inFlightSinkron = new Map();
+    this.sesiGenerasi = new Map();
+    this.lastOfflineReason = '';
+  }
+
+  #bumpGenerasi(nama) {
+    this.sesiGenerasi.set(nama, (this.sesiGenerasi.get(nama) || 0) + 1);
+  }
+
+  #generasi(nama) {
+    return this.sesiGenerasi.get(nama) || 0;
   }
 
   /** true bila url & key Supabase sudah diisi di js/cloud-config.js */
@@ -76,54 +89,89 @@ export class CloudDB {
 
   // ------------------------------------------------------------------ REST
   async rpc(fungsi, body) {
-    if (!this.aktif) throw new CloudOfflineError('Database online belum diatur.');
+    if (!this.aktif) throw new CloudOfflineError('Database online belum diatur.', 'CONFIG');
 
     const headers = { apikey: this.anonKey, 'Content-Type': 'application/json' };
     // Kunci "anon" lama berbentuk JWT dan perlu header Authorization; kunci "publishable" baru tidak.
     if (this.anonKey.startsWith('eyJ')) headers.Authorization = `Bearer ${this.anonKey}`;
 
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
-    let res;
-    try {
-      res = await this.fetchImpl(`${this.url}/rest/v1/rpc/${fungsi}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: controller?.signal,
-      });
-    } catch {
-      throw new CloudOfflineError();
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+    let timedOut = false;
+    let rejectTimeout;
+    const timeoutPromise = new Promise((_, reject) => {
+      rejectTimeout = reject;
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller?.abort();
+      rejectTimeout(new CloudOfflineError('Permintaan terlalu lama (timeout).', 'TIMEOUT'));
+    }, this.timeoutMs);
 
-    if (!res.ok) {
-      if (res.status >= 500 || res.status === 429) throw new CloudOfflineError(`Server sibuk (${res.status}).`);
-      return { ok: false, kode: 'PERMINTAAN_DITOLAK', status: res.status };
-    }
     try {
-      return await res.json();
-    } catch {
-      throw new CloudOfflineError('Jawaban server tidak bisa dibaca.');
+      let res;
+      try {
+        res = await Promise.race([
+          this.fetchImpl(`${this.url}/rest/v1/rpc/${fungsi}`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: controller?.signal,
+          }),
+          timeoutPromise,
+        ]);
+      } catch (err) {
+        if (err instanceof CloudOfflineError) throw err;
+        if (timedOut || err?.name === 'AbortError') {
+          throw new CloudOfflineError('Permintaan terlalu lama (timeout).', 'TIMEOUT');
+        }
+        throw new CloudOfflineError('Tidak bisa terhubung ke database online.', 'NETWORK');
+      }
+
+      if (!res.ok) {
+        if (res.status >= 500 || res.status === 429) {
+          throw new CloudOfflineError(`Server sibuk (${res.status}).`, 'SERVER');
+        }
+        return { ok: false, kode: 'PERMINTAAN_DITOLAK', status: res.status };
+      }
+
+      try {
+        return await Promise.race([res.json(), timeoutPromise]);
+      } catch (err) {
+        if (err instanceof CloudOfflineError) throw err;
+        if (timedOut || err?.name === 'AbortError') {
+          throw new CloudOfflineError('Pembacaan jawaban server terlalu lama (timeout).', 'TIMEOUT');
+        }
+        throw new CloudOfflineError('Jawaban server tidak bisa dibaca.', 'SERVER');
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   // ------------------------------------------------------------------ login / logout
   /**
    * Daftar otomatis atau masuk.
-   * @returns {Promise<{ok: true, baru: boolean} | {ok: false, kode: string, offline?: boolean}>}
+   * @returns {Promise<{ok: true, baru: boolean} | {ok: false, kode: string, offline?: boolean, sisaDetik?: number}>}
    */
   async masuk(nama, pin) {
+    this.lastOfflineReason = '';
     try {
       const hasil = await this.rpc('nc_masuk', { p_nama: nama, p_pin: pin });
       if (hasil?.ok && hasil.token) {
+        this.#bumpGenerasi(nama);
         this.metaDb.storeValue(`token_${nama}`, String(hasil.token));
         return { ok: true, baru: Boolean(hasil.baru) };
       }
-      return { ok: false, kode: String(hasil?.kode || 'GAGAL') };
+      const res = { ok: false, kode: String(hasil?.kode || 'GAGAL') };
+      if (Number.isFinite(Number(hasil?.sisa_detik)) && Number(hasil.sisa_detik) > 0) {
+        res.sisaDetik = Math.ceil(Number(hasil.sisa_detik));
+      }
+      return res;
     } catch (err) {
-      if (err instanceof CloudOfflineError) return { ok: false, kode: 'OFFLINE', offline: true };
+      if (err instanceof CloudOfflineError) {
+        this.lastOfflineReason = err.reason || 'NETWORK';
+        return { ok: false, kode: 'OFFLINE', offline: true };
+      }
       throw err;
     }
   }
@@ -131,26 +179,57 @@ export class CloudDB {
   /**
    * Dipanggil setelah masuk online berhasil:
    *  1. kirim antrean yang belum terkirim,
-   *  2. salin data online ke HP (data online menang),
+   *  2. salin data online ke HP (data online menang, kecuali ada antrean lokal baru),
    *  3. tag yang hanya ada di HP (mis. data lama sebelum ada database online) dikirim ke online.
    */
   async sinkronMasuk(nama) {
+    if (this.inFlightSinkron.has(nama)) {
+      return this.inFlightSinkron.get(nama);
+    }
+    const task = this.#jalankanSinkronMasuk(nama).finally(() => {
+      if (this.inFlightSinkron.get(nama) === task) {
+        this.inFlightSinkron.delete(nama);
+      }
+    });
+    this.inFlightSinkron.set(nama, task);
+    return task;
+  }
+
+  async #jalankanSinkronMasuk(nama) {
+    const genAwal = this.#generasi(nama);
+    const tokenAwal = this.token(nama);
+    if (!tokenAwal) return { ok: false, kode: 'SESI_TIDAK_VALID' };
+
     await this.kirimAntrean(nama);
+    if (this.#generasi(nama) !== genAwal || this.token(nama) !== tokenAwal) {
+      return { ok: false, kode: 'DIBATALKAN' };
+    }
+
     let hasil;
     try {
-      hasil = await this.rpc('nc_ambil', { p_token: this.token(nama) });
+      hasil = await this.rpc('nc_ambil', { p_token: tokenAwal });
     } catch (err) {
       if (err instanceof CloudOfflineError) return { ok: false, offline: true };
       throw err;
     }
+
+    if (this.#generasi(nama) !== genAwal || this.token(nama) !== tokenAwal) {
+      return { ok: false, kode: 'DIBATALKAN' };
+    }
+
     if (!hasil?.ok) {
       if (hasil?.kode === 'SESI_TIDAK_VALID') this.metaDb.clearTag(`token_${nama}`);
       return { ok: false, kode: hasil?.kode };
     }
 
     const online = hasil.data && typeof hasil.data === 'object' ? hasil.data : {};
+    const antreanSaatIni = this.antrean(nama);
     const hanyaLokal = {};
     for (const tag of TAG_CLOUD) {
+      if (Object.prototype.hasOwnProperty.call(antreanSaatIni, tag)) {
+        // Jangan timpa perubahan lokal terbaru yang belum terkirim ke server.
+        continue;
+      }
       if (Object.prototype.hasOwnProperty.call(online, tag)) {
         this.localDb.storeValue(`${nama}_${tag}`, online[tag]);
       } else {
@@ -170,13 +249,17 @@ export class CloudDB {
   async keluar(nama) {
     this.batalkanJadwal(nama);
     const token = this.token(nama);
-    if (!token) return { ok: true };
+    if (!token) {
+      this.#bumpGenerasi(nama);
+      return { ok: true };
+    }
     try {
       await this.kirimAntrean(nama);
       await this.rpc('nc_keluar', { p_token: token });
     } catch (err) {
       if (!(err instanceof CloudOfflineError)) throw err;
     } finally {
+      this.#bumpGenerasi(nama);
       this.metaDb.clearTag(`token_${nama}`);
     }
     return { ok: true };
@@ -215,10 +298,24 @@ export class CloudDB {
    * @returns {Promise<{ok: boolean, terkirim: number, offline?: boolean, kode?: string}>}
    */
   async kirimAntrean(nama) {
+    if (this.inFlightKirim.has(nama)) {
+      return this.inFlightKirim.get(nama);
+    }
+    const task = this.#jalankanKirimAntrean(nama).finally(() => {
+      if (this.inFlightKirim.get(nama) === task) {
+        this.inFlightKirim.delete(nama);
+      }
+    });
+    this.inFlightKirim.set(nama, task);
+    return task;
+  }
+
+  async #jalankanKirimAntrean(nama) {
     const isi = this.antrean(nama);
     const token = this.token(nama);
     if (!this.aktif || !token || Object.keys(isi).length === 0) return { ok: true, terkirim: 0 };
 
+    const genAwal = this.#generasi(nama);
     let hasil;
     try {
       hasil = await this.rpc('nc_simpan', { p_token: token, p_data: isi });
@@ -227,7 +324,9 @@ export class CloudDB {
       throw err;
     }
     if (!hasil?.ok) {
-      if (hasil?.kode === 'SESI_TIDAK_VALID') this.metaDb.clearTag(`token_${nama}`);
+      if (hasil?.kode === 'SESI_TIDAK_VALID' && this.#generasi(nama) === genAwal) {
+        this.metaDb.clearTag(`token_${nama}`);
+      }
       return { ok: false, terkirim: 0, kode: hasil?.kode };
     }
 
