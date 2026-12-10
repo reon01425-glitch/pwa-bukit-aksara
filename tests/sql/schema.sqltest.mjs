@@ -53,8 +53,14 @@ for (const [n, p, kode] of [['', '1234', 'NAMA_TIDAK_VALID'], ['akun', '1234', '
 // --- PIN salah & kunci setelah 5x
 for (let i = 1; i <= 4; i++) assert.deepEqual(await masuk('budi', '9999'), { ok: false, kode: 'PIN_SALAH' });
 assert.deepEqual(await masuk('budi', '9999'), { ok: false, kode: 'PIN_SALAH' }); // ke-5 -> kunci
-assert.deepEqual(await masuk('budi', '0123'), { ok: false, kode: 'TERKUNCI' }); // PIN benar pun ditolak
+r = await masuk('budi', '0123'); // PIN benar pun ditolak
+assert.equal(r.ok, false);
+assert.equal(r.kode, 'TERKUNCI');
+assert.ok(r.sisa_detik > 0 && r.sisa_detik <= 300);
 await db.exec(`update public.murid set kunci_sampai = now() - interval '1 second' where nama_login = 'budi'`);
+// Setelah kunci habis, 1x salah PIN tidak boleh langsung mengunci lagi (gagal_masuk direset ke 1)
+assert.deepEqual(await masuk('budi', '8888'), { ok: false, kode: 'PIN_SALAH' });
+assert.equal((await db.query(`select gagal_masuk from public.murid where nama_login='budi'`)).rows[0].gagal_masuk, 1);
 r = await masuk('budi', '0123');
 assert.equal(r.ok, true, 'boleh masuk lagi setelah kunci habis');
 const gagal = (await db.query(`select gagal_masuk from public.murid where nama_login='budi'`)).rows[0].gagal_masuk;
@@ -99,7 +105,7 @@ assert.deepEqual(await one('select public.nc_ambil($1)', [token]), { ok: false, 
 
 // --- tabel terkunci untuk anon & authenticated
 for (const role of ['anon', 'authenticated']) {
-  for (const t of ['murid', 'sesi_murid', 'data_murid', 'guru']) {
+  for (const t of ['murid', 'sesi_murid', 'data_murid', 'guru', 'audit_reset_pin']) {
     await assert.rejects(one(`select * from public.${t}`, [], role), /permission denied/, `${role} ${t}`);
   }
   await assert.rejects(one(`select public.nc_murid_dari_token('${palsu}')`, [], role), /permission denied/);
@@ -118,6 +124,38 @@ assert.deepEqual(rekap.map((x) => x.nama_login), ['budi', 'siti']);
 assert.deepEqual(rekap[0].data, { usia: 12, tinggiBadan: 145.5, nama: 'Budi S', riwayatKalori: [[1, 395.1]] });
 assert.deepEqual(rekap[1].data, {});
 assert.ok(!('pin_hash' in rekap[0]));
+
+// --- reset PIN murid oleh guru
+await assert.rejects(one(`select public.nc_reset_pin_murid('budi', '0456')`, [], 'anon'), /permission denied/);
+await assert.rejects(one(`select public.nc_reset_pin_murid('budi', '0456')`, [], 'authenticated', bukanGuruId), /BUKAN_GURU/);
+
+// kunci akun budi terlebih dahulu & buat sesi aktif
+const budiSebelum = await masuk('budi', '0123');
+assert.equal(budiSebelum.ok, true);
+for (let i = 1; i <= 5; i++) await masuk('budi', '9999');
+assert.equal((await masuk('budi', '0123')).kode, 'TERKUNCI');
+
+const idBudiSebelum = (await db.query(`select id from public.murid where nama_login='budi'`)).rows[0].id;
+assert.deepEqual(await one(`select public.nc_reset_pin_murid('budi', '12')`, [], 'authenticated', guruId), { ok: false, kode: 'PIN_TIDAK_VALID' });
+assert.deepEqual(await one(`select public.nc_reset_pin_murid('tidakada', '0456')`, [], 'authenticated', guruId), { ok: false, kode: 'MURID_TIDAK_DITEMUKAN' });
+
+const resetOk = await one(`select public.nc_reset_pin_murid(' Budi ', '0456')`, [], 'authenticated', guruId);
+assert.deepEqual(resetOk, { ok: true, nama_login: 'budi' });
+
+// sesi lama dicabut, kunci & gagal_masuk direset, ID & data murid tetap utuh
+assert.deepEqual(await one('select public.nc_ambil($1)', [budiSebelum.token]), { ok: false, kode: 'SESI_TIDAK_VALID' });
+assert.deepEqual(await masuk('budi', '0123'), { ok: false, kode: 'PIN_SALAH' });
+const budiSesudah = await masuk('budi', '0456');
+assert.equal(budiSesudah.ok, true);
+assert.equal((await db.query(`select id from public.murid where nama_login='budi'`)).rows[0].id, idBudiSebelum);
+assert.deepEqual(await one('select public.nc_ambil($1)', [budiSesudah.token]), {
+  ok: true,
+  data: { usia: 12, tinggiBadan: 145.5, nama: 'Budi S', riwayatKalori: [[1, 395.1]] },
+});
+const auditRows = (await db.query(`select murid_id, guru_user_id from public.audit_reset_pin`)).rows;
+assert.equal(auditRows.length, 1);
+assert.equal(auditRows[0].murid_id, idBudiSebelum);
+assert.equal(auditRows[0].guru_user_id, guruId);
 
 // --- constraint langsung di tabel (lapis kedua)
 await assert.rejects(db.query(`insert into public.murid (nama_login, pin_hash) values ('Akun', 'x')`));

@@ -579,11 +579,67 @@ function wireScreen1Events() {
   });
 
   const btnMasuk = form.querySelector('button[type="submit"]');
+  const btnLupaPin = document.getElementById('btnLupaPin');
+  const dlgLupaPin = document.getElementById('dlg-lupa-pin');
+  const lupaPinNamaInfo = document.getElementById('lupa-pin-nama-info');
   let sedangMasuk = false;
+  let timerKunci = null;
+
+  const hentikanHitungMundur = () => {
+    if (timerKunci) {
+      clearInterval(timerKunci);
+      timerKunci = null;
+    }
+  };
+
+  const formatSisaKunci = (detik) => {
+    const d = Math.max(0, Math.ceil(detik));
+    const m = String(Math.floor(d / 60)).padStart(2, '0');
+    const s = String(d % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const mulaiHitungMundurKunci = (sisaDetik) => {
+    hentikanHitungMundur();
+    let sisa = Math.max(1, Math.ceil(Number(sisaDetik) || 300));
+    const renderPesan = () => {
+      const pesan = `Akun dikunci sementara. Coba lagi dalam ${formatSisaKunci(sisa)} atau minta bantuan guru.`;
+      setFieldError(txtPin, errPin, pesan);
+      return pesan;
+    };
+    showAlert(renderPesan(), 'error');
+    timerKunci = setInterval(() => {
+      sisa -= 1;
+      if (sisa <= 0) {
+        hentikanHitungMundur();
+        setFieldError(txtPin, errPin, '');
+        return;
+      }
+      renderPesan();
+    }, 1000);
+  };
+
+  txtNama.addEventListener('input', hentikanHitungMundur);
+
+  btnLupaPin?.addEventListener('click', async () => {
+    if (!dlgLupaPin) return;
+    const nama = txtNama.value.trim().toLowerCase();
+    if (lupaPinNamaInfo) {
+      if (nama) {
+        lupaPinNamaInfo.textContent = `Sebutkan nama akun "${nama}" kepada guru saat meminta reset PIN.`;
+        lupaPinNamaInfo.hidden = false;
+      } else {
+        lupaPinNamaInfo.textContent = '';
+        lupaPinNamaInfo.hidden = true;
+      }
+    }
+    await openModalDialog(dlgLupaPin);
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (sedangMasuk) return;
+    hentikanHitungMundur();
     const result = validateLogin(txtNama.value, txtPin.value);
     if (!result.ok) {
       if (result.field === 'nama') {
@@ -613,7 +669,16 @@ function wireScreen1Events() {
           resetPerUserForms();
           dbNutri.storeValue(akunTag, pin); // supaya tetap bisa masuk di HP ini saat offline
           dbNutri.storeValue('sesiAktif', namaBersih);
-          await cloud.sinkronMasuk(namaBersih).catch(() => {});
+
+          const sudahAdaDataLokal = dbNutri.getValue(`${namaBersih}_nama`, '') !== '';
+          if (sudahAdaDataLokal) {
+            cloud.sinkronMasuk(namaBersih).then(() => {
+              if (getActiveSession() === namaBersih) updateCloudStatus();
+            }).catch(() => {});
+          } else {
+            await cloud.sinkronMasuk(namaBersih).catch(() => {});
+          }
+
           showAlert(
             online.baru ? `Akun baru dibuat. Selamat datang, ${namaBersih}!` : `Selamat datang lagi, ${namaBersih}!`,
             'success'
@@ -622,20 +687,25 @@ function wireScreen1Events() {
           return;
         }
         if (!online.offline) {
-          const pesan =
-            online.kode === 'TERKUNCI'
-              ? 'Terlalu banyak salah PIN. Tunggu 5 menit lalu coba lagi.'
-              : online.kode === 'PIN_SALAH'
-                ? 'PIN salah! Coba lagi.'
-                : 'Gagal masuk. Coba lagi sebentar lagi.';
-          setFieldError(txtPin, errPin, pesan);
+          if (online.kode === 'TERKUNCI') {
+            mulaiHitungMundurKunci(online.sisaDetik || 300);
+          } else {
+            const pesan =
+              online.kode === 'PIN_SALAH'
+                ? 'PIN kamu belum tepat. Coba periksa lagi, ya.'
+                : 'Gagal masuk karena gangguan server. Coba lagi sebentar, ya.';
+            setFieldError(txtPin, errPin, pesan);
+            showAlert(pesan, 'error');
+          }
           txtPin.focus();
-          showAlert(pesan, 'error');
           return;
         }
-        // Offline: lanjut ke pemeriksaan lokal di bawah (hanya untuk akun yang pernah masuk di HP ini).
+        // Offline / timeout: lanjut ke pemeriksaan lokal di bawah (hanya untuk akun yang pernah masuk di HP ini).
         if (dbNutri.getValue(akunTag, '') === '') {
-          const pesan = 'Tidak ada internet. Akun baru hanya bisa dibuat saat online.';
+          const pesan =
+            cloud.lastOfflineReason === 'TIMEOUT'
+              ? 'Internet sedang lambat. Coba masuk lagi, ya.'
+              : 'Tidak ada internet. Akun baru hanya bisa dibuat saat online.';
           showAlert(pesan, 'error');
           return;
         }
@@ -664,9 +734,9 @@ function wireScreen1Events() {
       dbNutri.storeValue('sesiAktif', namaBersih);
       navigateTo('ScreenBeranda', { direction: 'forward' });
     } else {
-      setFieldError(txtPin, errPin, 'PIN salah! Coba lagi.');
+      setFieldError(txtPin, errPin, 'PIN kamu belum tepat. Coba periksa lagi, ya.');
       txtPin.focus();
-      showAlert('PIN salah! Coba lagi.', 'error');
+      showAlert('PIN kamu belum tepat. Coba periksa lagi, ya.', 'error');
     }
   });
 }
@@ -907,6 +977,8 @@ function registerServiceWorker() {
   let sudahMuatUlang = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!sudahDikendalikan || sudahMuatUlang) return;
+    // Hindari memuat ulang saat murid sedang mengisi data agar isian tidak hilang.
+    if (currentScreen !== 'Screen1') return;
     sudahMuatUlang = true;
     location.reload();
   });

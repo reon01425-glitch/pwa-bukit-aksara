@@ -63,6 +63,7 @@
             <button type="button" id="btnUnduhCsv" class="btn btn-secondary">Unduh CSV (Excel)</button>
             <button type="button" id="btnKeluarGuru" class="btn btn-neutral">Keluar</button>
           </div>
+          <p id="rekap-status" class="inline-status" role="status" hidden></p>
           <div class="rekap-wrap">
             <table class="rekap-table">
               <thead>
@@ -81,6 +82,7 @@
                   <th scope="col">Status energi</th>
                   <th scope="col" class="angka">Catatan grafik</th>
                   <th scope="col">Terakhir diubah</th>
+                  <th scope="col">Aksi</th>
                 </tr>
               </thead>
               <tbody id="rekap-body"></tbody>
@@ -93,6 +95,31 @@
       </article>
     </main>
   </div>
+
+  <dialog id="dlg-reset-pin" class="nutri-dialog" aria-labelledby="dlg-reset-pin-title">
+    <div class="dialog-header-row">
+      <h2 id="dlg-reset-pin-title" class="dialog-title">Reset PIN Murid</h2>
+      <button type="button" id="btnTutupResetPin" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
+    </div>
+    <p class="dialog-sub">
+      Pastikan identitas murid sudah diverifikasi sebelum membuat PIN baru untuk akun <strong id="reset-pin-nama"></strong>.
+    </p>
+    <form id="form-reset-pin" novalidate>
+      <div class="field-group">
+        <label for="txtPinBaru" class="field-label">PIN baru (4 angka)</label>
+        <input type="password" id="txtPinBaru" class="text-input" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="new-password" required>
+      </div>
+      <div class="field-group">
+        <label for="txtPinKonfirmasi" class="field-label">Ulangi PIN baru (4 angka)</label>
+        <input type="password" id="txtPinKonfirmasi" class="text-input" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="new-password" required>
+      </div>
+      <p id="err-reset-pin" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions-row">
+        <button type="button" id="btnBatalResetPin" class="btn btn-neutral">Batal</button>
+        <button type="submit" id="btnSimpanResetPin" class="btn btn-primary">Simpan PIN Baru</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="./js/guru.js"></script>
 </body>

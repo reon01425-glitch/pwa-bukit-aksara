@@ -11,6 +11,40 @@ const KUNCI_SESI = 'CekGiziGuru:token';
 
 const $ = (id) => document.getElementById(id);
 let barisTerakhir = [];
+let targetResetNama = '';
+
+async function fetchDenganBatas(resource, options, timeoutMs = 10000) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timedOut = false;
+  let rejectTimeout;
+  const timeoutPromise = new Promise((_, reject) => {
+    rejectTimeout = reject;
+  });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller?.abort();
+    rejectTimeout(new Error('Koneksi lambat (timeout). Coba lagi sebentar, ya.'));
+  }, timeoutMs);
+
+  try {
+    const res = await Promise.race([
+      fetch(resource, { ...options, signal: controller?.signal }),
+      timeoutPromise,
+    ]);
+    const json = await Promise.race([
+      res.json().catch(() => ({})),
+      timeoutPromise,
+    ]);
+    return { res, body: json };
+  } catch (err) {
+    if (timedOut || err?.name === 'AbortError') {
+      throw new Error('Koneksi lambat (timeout). Coba lagi sebentar, ya.');
+    }
+    throw new Error('Gagal terhubung ke server. Periksa koneksi internet.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function tampilkan(kartu) {
   for (const id of ['kartu-belum-diatur', 'kartu-login', 'kartu-rekap']) {
@@ -36,12 +70,11 @@ function tampilkanError(pesan) {
 }
 
 async function masukGuru(email, password) {
-  const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+  const { res, body } = await fetchDenganBatas(`${url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { apikey: anonKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.access_token) {
     throw new Error(res.status === 400 ? 'Email atau password salah.' : 'Gagal masuk. Periksa koneksi internet.');
   }
@@ -52,7 +85,7 @@ async function masukGuru(email, password) {
 }
 
 async function ambilRekap() {
-  const res = await fetch(`${url}/rest/v1/rpc/nc_rekap_guru`, {
+  const { res, body } = await fetchDenganBatas(`${url}/rest/v1/rpc/nc_rekap_guru`, {
     method: 'POST',
     headers: {
       apikey: anonKey,
@@ -62,7 +95,6 @@ async function ambilRekap() {
     body: '{}',
   });
   if (res.status === 401 || res.status === 403) {
-    const body = await res.json().catch(() => ({}));
     const err = new Error(
       String(body?.message || '').includes('BUKAN_GURU')
         ? 'Akun ini belum terdaftar sebagai guru. Minta admin menambahkannya ke tabel guru.'
@@ -72,7 +104,35 @@ async function ambilRekap() {
     throw err;
   }
   if (!res.ok) throw new Error('Gagal memuat rekap. Coba muat ulang.');
-  return res.json();
+  return body;
+}
+
+async function resetPinMurid(namaLogin, pinBaru) {
+  const { res, body } = await fetchDenganBatas(`${url}/rest/v1/rpc/nc_reset_pin_murid`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${tokenGuru()}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_nama: namaLogin, p_pin_baru: pinBaru }),
+  });
+  if (res.status === 401 || res.status === 403) {
+    const err = new Error(
+      String(body?.message || '').includes('BUKAN_GURU')
+        ? 'Akun ini belum terdaftar sebagai guru. Minta admin menambahkannya ke tabel guru.'
+        : 'Sesi guru habis. Silakan masuk lagi.'
+    );
+    err.keluar = true;
+    throw err;
+  }
+  if (!res.ok || !body?.ok) {
+    const kode = body?.kode || '';
+    if (kode === 'PIN_TIDAK_VALID') throw new Error('PIN baru harus tepat 4 digit angka.');
+    if (kode === 'MURID_TIDAK_DITEMUKAN') throw new Error('Akun murid tidak ditemukan.');
+    throw new Error('Gagal mereset PIN murid. Coba lagi.');
+  }
+  return body;
 }
 
 function sel(teks, kelas) {
@@ -82,11 +142,43 @@ function sel(teks, kelas) {
   return td;
 }
 
+function bukaDialogResetPin(namaLogin) {
+  targetResetNama = namaLogin;
+  $('reset-pin-nama').textContent = namaLogin;
+  $('txtPinBaru').value = '';
+  $('txtPinKonfirmasi').value = '';
+  const errEl = $('err-reset-pin');
+  errEl.textContent = '';
+  errEl.hidden = true;
+  const dlg = $('dlg-reset-pin');
+  if (typeof dlg.showModal === 'function') dlg.showModal();
+  else dlg.setAttribute('open', '');
+  $('txtPinBaru').focus();
+}
+
+function tutupDialogResetPin() {
+  const dlg = $('dlg-reset-pin');
+  if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+  else dlg.removeAttribute('open');
+  $('txtPinBaru').value = '';
+  $('txtPinKonfirmasi').value = '';
+}
+
 function render(baris) {
   const tbody = $('rekap-body');
   tbody.replaceChildren();
   for (const r of baris) {
     const tr = document.createElement('tr');
+    const tdAksi = document.createElement('td');
+    const btnReset = document.createElement('button');
+    btnReset.type = 'button';
+    btnReset.className = 'btn btn-neutral';
+    btnReset.style.padding = '6px 10px';
+    btnReset.style.fontSize = '0.8rem';
+    btnReset.textContent = 'Reset PIN';
+    btnReset.addEventListener('click', () => bukaDialogResetPin(r.namaLogin));
+    tdAksi.appendChild(btnReset);
+
     tr.append(
       sel(r.namaLogin),
       sel(r.nama),
@@ -101,7 +193,8 @@ function render(baris) {
       sel(r.persenAkg, 'angka'),
       sel(r.statusEnergi),
       sel(r.jumlahCatatan, 'angka'),
-      sel(r.diubah)
+      sel(r.diubah),
+      tdAksi
     );
     if (r.perluPerhatian) tr.style.fontWeight = '700';
     tbody.appendChild(tr);
@@ -182,6 +275,55 @@ function mulai() {
     barisTerakhir = [];
     $('rekap-body').replaceChildren();
     tampilkan('kartu-login');
+  });
+
+  $('btnTutupResetPin').addEventListener('click', tutupDialogResetPin);
+  $('btnBatalResetPin').addEventListener('click', tutupDialogResetPin);
+  $('form-reset-pin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = $('err-reset-pin');
+    errEl.textContent = '';
+    errEl.hidden = true;
+
+    const pinBaru = $('txtPinBaru').value.trim();
+    const pinKonfirmasi = $('txtPinKonfirmasi').value.trim();
+
+    if (!/^\d{4}$/.test(pinBaru)) {
+      errEl.textContent = 'PIN baru harus tepat 4 digit angka.';
+      errEl.hidden = false;
+      $('txtPinBaru').focus();
+      return;
+    }
+    if (pinBaru !== pinKonfirmasi) {
+      errEl.textContent = 'Konfirmasi PIN baru tidak cocok.';
+      errEl.hidden = false;
+      $('txtPinKonfirmasi').focus();
+      return;
+    }
+
+    const btn = $('btnSimpanResetPin');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+    try {
+      await resetPinMurid(targetResetNama, pinBaru);
+      tutupDialogResetPin();
+      const statusEl = $('rekap-status');
+      statusEl.textContent = `PIN baru untuk "${targetResetNama}" berhasil disimpan. Sesi lama murid telah dicabut.`;
+      statusEl.hidden = false;
+    } catch (err) {
+      if (err.keluar) {
+        tutupDialogResetPin();
+        sessionStorage.removeItem(KUNCI_SESI);
+        tampilkan('kartu-login');
+        tampilkanError(err.message);
+        return;
+      }
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan PIN Baru';
+    }
   });
 
   if (tokenGuru()) muat();

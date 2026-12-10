@@ -134,6 +134,9 @@
               <button type="submit" id="btnMasuk" class="btn btn-primary btn-full">
                 Masuk
               </button>
+              <button type="button" id="btnLupaPin" class="btn btn-link btn-full">
+                Lupa PIN?
+              </button>
             </form>
           </div>
         </article>
@@ -588,6 +591,23 @@
     </dl>
     <form method="dialog" class="dialog-actions-row">
       <button type="submit" value="close" class="btn btn-primary btn-full" autofocus>Tutup</button>
+    </form>
+  </dialog>
+
+  <!-- Lupa PIN Dialog -->
+  <dialog id="dlg-lupa-pin" class="nutri-dialog" closedby="any" aria-labelledby="dlg-lupa-pin-title">
+    <div class="dialog-header-row">
+      <h2 id="dlg-lupa-pin-title" class="dialog-title">Lupa PIN?</h2>
+      <form method="dialog">
+        <button type="submit" value="close" class="bar-icon-btn dialog-close-x" aria-label="Tutup">&times;</button>
+      </form>
+    </div>
+    <p class="dialog-sub">
+      Jangan khawatir. Minta bantuan guru untuk membuat PIN baru. Data CekGizi kamu tetap aman.
+    </p>
+    <p id="lupa-pin-nama-info" class="dialog-sub" hidden></p>
+    <form method="dialog" class="dialog-actions-row">
+      <button type="submit" value="close" class="btn btn-primary btn-full" autofocus>Kembali ke Masuk</button>
     </form>
   </dialog>
 
